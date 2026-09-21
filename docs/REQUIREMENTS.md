@@ -94,6 +94,16 @@ The system covers student records management, grade and attribute encoding, ML-b
 |---|---|
 | FR-AUD-1 | Admin shall view an audit log of significant system activity (e.g., student creation, model retraining). |
 
+### 3.8 REST API (FR-API)
+| ID | Requirement |
+|---|---|
+| FR-API-1 | The system shall expose a REST API under `/api/v1/` allowing staff to read the student list and individual student details, including the latest risk prediction. |
+| FR-API-2 | The API shall list the latest prediction per student and filter by risk level (LOW / MODERATE / HIGH). |
+| FR-API-3 | The API shall provide a school summary of risk totals by risk level and by strand. |
+| FR-API-4 | The API shall accept a feature vector and return the predicted probability, risk level, and risk score. |
+| FR-API-5 | All API endpoints SHALL require authentication and SHALL be restricted to staff roles (Admin, Teacher, Guidance); non-staff and anonymous requests return HTTP 403. |
+| FR-API-6 | Invalid request parameters (e.g., unknown risk level, missing/non-numeric features) SHALL return HTTP 400. |
+
 ---
 
 ## 4. Non-Functional Requirements
