@@ -489,7 +489,7 @@ class StudentReportView(StaffMixin, DetailView):
     template_name = "analytics/student_report.html"
     context_object_name = "student"
 
-def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs):
         # pyrefly: ignore [invalid-super-call]
         context = super().get_context_data(**kwargs)
         student = self.object
@@ -516,7 +516,7 @@ class SchoolReportView(StaffMixin, View):
     def get(self, request):
         latest = services.latest_predictions().select_related("student")
         rows_detail = latest.order_by("student__strand", "student__section", "-risk_score")
-        summary = {row["student__strand"]: {"low": 0, "moderate": 0, "high": 0, "total": 0} for row in []}
+        summary = {}
         section_summary = {}
         for pred in rows_detail:
             strand = pred.student.strand
