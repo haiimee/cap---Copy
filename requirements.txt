@@ -8,3 +8,6 @@ numpy
 pandas
 scikit-learn
 joblib
+
+# --- Phase 4: REST API ---
+djangorestframework==3.18.1

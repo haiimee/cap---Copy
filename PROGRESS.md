@@ -6,11 +6,11 @@
 - Foundation, AI/ML, Features: **done** (27-item checklist: 25 done, 2 remaining)
 - Design polish: **done** (8/8)
 - New features: **done** (11/11)
-- Tests: **green** (58 tests: accounts + analytics + analytics.ml)
+- Tests: **green** (75 tests: accounts + analytics + analytics.ml + API)
 - Version control: **done** (git repo initialized, baseline + phase commits)
 - Documentation: **done** (README, REQUIREMENTS md+docx, ARCHITECTURE)
 - Demo prep: **done** (env-driven settings, seeded data, DEMO_SCRIPT)
-- API: **in progress** (Phase 4 — see bottom)
+- API: **done** (Phase 4 — DRF REST API, 17 tests, see bottom)
 
 ## Demo accounts
 | Username | Password | Role |
@@ -47,12 +47,14 @@
 ## Remaining (ito ang gagawin bukas)
 1. ~~**Documentation**~~ — DONE: README.md, docs/REQUIREMENTS.md + requirements.docx, docs/ARCHITECTURE.md
 2. ~~**Deploy/demo prep**~~ — DONE: env-driven ALLOWED_HOSTS/DEBUG/SECRET (rise/settings.py + .env.example), demo DB fresh (601 students, model 99.17% acc), docs/DEMO_SCRIPT.md
-3. **API** — NEXT: minimal DRF REST API (Phase 4, in progress)
+3. ~~**API**~~ — DONE: minimal DRF REST API (75 tests green — 17 new)
 
-### REST API (v1) — plan
-- `GET /api/v1/students/` — staff only (list)
+### REST API (v1) — DONE
+- `GET /api/v1/students/` — staff only (list, paginated)
 - `GET /api/v1/students/<pk>/` — staff only (detail with latest prediction)
 - `GET /api/v1/predictions/?risk=HIGH` — staff only (latest prediction per student, filterable)
 - `GET /api/v1/school-summary/` — staff only (risk totals by risk level + by strand)
 - `POST /api/v1/score/` — staff only, JSON feature vector -> `{probability, risk_level, risk_score}`
-- Auth: Django session auth (same login as web app). API tests: `analytics/api_tests.py`
+- Auth: Django session auth (same login as web app) + Basic auth. Staff roles: ADMIN/TEACHER/GUIDANCE.
+- Code: `analytics/api/` (serializers, views, urls). Tests: `analytics/test_api.py`
+- `rest_framework` added to `INSTALLED_APPS` + `requirements.txt` (v3.18.1)

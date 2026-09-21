@@ -95,6 +95,31 @@ python manage.py test accounts analytics      # Quick subset
 
 ---
 
+## REST API (`/api/v1/`)
+
+Minimal DRF-based API for staff roles (ADMIN, TEACHER, GUIDANCE). Authenticate with the same web session, or HTTP Basic auth.
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/students/` | GET | Paginated student list with latest prediction |
+| `/api/v1/students/<pk>/` | GET | One student + latest prediction |
+| `/api/v1/predictions/?risk=HIGH` | GET | Latest prediction per student, filter by `risk` (LOW/MODERATE/HIGH), sorted by probability |
+| `/api/v1/school-summary/` | GET | Risk totals by risk level and by strand |
+| `/api/v1/score/` | POST | Score a feature vector → `{probability, risk_level, risk_score}` |
+
+```bash
+curl -u teacher1:teacher123 http://127.0.0.1:8000/api/v1/students/
+curl -u teacher1:teacher123 http://127.0.0.1:8000/api/v1/predictions/?risk=HIGH
+curl -u teacher1:teacher123 -H "Content-Type: application/json" \
+  -d '{"features":{"absences":2,"tardiness":1,"attendance_rate":95,"homework_completion":90,"participation":85,"conduct_grade":88,"gwa":90,"failed_subjects":0}}' \
+  http://127.0.0.1:8000/api/v1/score/
+# -> {"probability": 0.0, "risk_level": "LOW", "risk_score": 1.11}
+```
+
+Non-staff and anonymous clients receive HTTP 403. Tests: `analytics/test_api.py`.
+
+---
+
 ## Machine Learning Pipeline
 
 1. **Features** (`analytics/ml/features.py`) — 8 features per student: `absences`, `tardiness`, `attendance_rate`, `homework_completion`, `participation`, `conduct_grade`, `gwa`, `failed_subjects`.
