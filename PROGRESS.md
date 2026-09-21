@@ -6,7 +6,11 @@
 - Foundation, AI/ML, Features: **done** (27-item checklist: 25 done, 2 remaining)
 - Design polish: **done** (8/8)
 - New features: **done** (11/11)
-- Tests: **green** (47 quick + 10 ML = 57)
+- Tests: **green** (58 tests: accounts + analytics + analytics.ml)
+- Version control: **done** (git repo initialized, baseline + phase commits)
+- Documentation: **done** (README, REQUIREMENTS md+docx, ARCHITECTURE)
+- Demo prep: **done** (env-driven settings, seeded data, DEMO_SCRIPT)
+- API: **in progress** (Phase 4 — see bottom)
 
 ## Demo accounts
 | Username | Password | Role |
@@ -41,6 +45,14 @@
 - RuntimeWarning "naive datetime" sa RiskPrediction.predicted_at — harmless, pwede i-fix later.
 
 ## Remaining (ito ang gagawin bukas)
-1. **Documentation** — README.md + `docs/requirements.docx` (requirements doc para sa defense)
-2. **Deploy/demo prep** — ALLOWED_HOSTS para sa LAN/presentation, backup db.sqlite3, demo walkthrough
-3. **API (pending decision)** — user tinanong kung anong API (REST/DRF, ML scoring, Import/Export) pero hindi pa napili
+1. ~~**Documentation**~~ — DONE: README.md, docs/REQUIREMENTS.md + requirements.docx, docs/ARCHITECTURE.md
+2. ~~**Deploy/demo prep**~~ — DONE: env-driven ALLOWED_HOSTS/DEBUG/SECRET (rise/settings.py + .env.example), demo DB fresh (601 students, model 99.17% acc), docs/DEMO_SCRIPT.md
+3. **API** — NEXT: minimal DRF REST API (Phase 4, in progress)
+
+### REST API (v1) — plan
+- `GET /api/v1/students/` — staff only (list)
+- `GET /api/v1/students/<pk>/` — staff only (detail with latest prediction)
+- `GET /api/v1/predictions/?risk=HIGH` — staff only (latest prediction per student, filterable)
+- `GET /api/v1/school-summary/` — staff only (risk totals by risk level + by strand)
+- `POST /api/v1/score/` — staff only, JSON feature vector -> `{probability, risk_level, risk_score}`
+- Auth: Django session auth (same login as web app). API tests: `analytics/api_tests.py`
