@@ -1,4 +1,7 @@
+from datetime import datetime, time
+
 from django.db.models import Avg, Count, F, Max, Q
+from django.utils import timezone
 
 from .models import AcademicRecord, Intervention, RiskPrediction, Student
 
@@ -67,16 +70,20 @@ def intervention_effectiveness():
     for intervention in Intervention.objects.select_related("student").order_by(
         "start_date"
     ):
+        boundary = timezone.make_aware(
+            datetime.combine(intervention.start_date, time.min),
+            timezone.get_current_timezone(),
+        )
         before = (
             intervention.student.risk_predictions.filter(
-                predicted_at__lte=intervention.start_date
+                predicted_at__lte=boundary
             )
             .order_by("-predicted_at")
             .first()
         )
         after = (
             intervention.student.risk_predictions.filter(
-                predicted_at__gt=intervention.start_date
+                predicted_at__gt=boundary
             )
             .order_by("-predicted_at")
             .first()

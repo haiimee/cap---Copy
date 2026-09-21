@@ -10,22 +10,26 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+# Security settings are read from environment variables so the same codebase
+# can run a development demo and a production deployment. Copy .env.example
+# to .env for local overrides; never commit real secrets.
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ivp5(w4&m-on31mb&$8&w8p&f%lpd3lru6^=k4aji_mp)3l$)m'
+SECRET_KEY = os.getenv('RISE_SECRET_KEY', 'dev-insecure-key-change-me-before-production')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('RISE_DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = []
+# Comma-separated hostnames, e.g. RISE_ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.10
+# Use '*' only for a trusted LAN demo.
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('RISE_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',') if h.strip()]
 
 
 # Application definition
