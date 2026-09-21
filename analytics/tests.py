@@ -404,6 +404,15 @@ class Phase4FeatureTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Student Report")
 
+    def test_student_report_context_is_populated(self):
+        self.client.login(username="teacher4", password="pass")
+        response = self.client.get(reverse("student_report", args=[self.patient.pk]))
+        context = response.context
+        self.assertIn("grades_by_subject", context)
+        self.assertEqual(context["grades_by_subject"]["General Mathematics"]["Q1"], 88.0)
+        self.assertIsNotNone(context["latest_prediction"])
+        self.assertIn("recommendations", context)
+
     def test_how_it_works_open_to_logged_in_users(self):
         self.client.login(username="teacher4", password="pass")
         self.assertEqual(self.client.get(reverse("how_it_works")).status_code, 200)
