@@ -10,44 +10,90 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
     {% block body %}
-    <header>
-        <a class="brand" href="{% url 'home' %}">
-            <span class="brand-mark">R</span>
-            <span>
-                <span class="brand-name">RISE</span><br>
-                <span class="brand-tag">Predictive Student Analytics</span>
-            </span>
-        </a>
+    <div class="app-shell">
         {% if user.is_authenticated %}
-        <nav>
-            {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
-                <a href="{% url 'dashboard' %}">Dashboard</a>
-                <a href="{% url 'student_list' %}">Students</a>
-                <a href="{% url 'intervention_list' %}">Interventions</a>
-                <a href="{% url 'insights' %}">Insights</a>
-                <a href="{% url 'school_report' %}">Report</a>
-            {% endif %}
-            {% if user.role == 'ADMIN' %}
-                <a href="{% url 'user_list' %}">Users</a>
-                <a href="{% url 'activity_log' %}">Activity</a>
-            {% endif %}
-            {% if user.role == 'STUDENT' %}
-                <a href="{% url 'student_dashboard' %}">My Dashboard</a>
-            {% elif user.role == 'PARENT' %}
-                <a href="{% url 'parent_dashboard' %}">My Children</a>
-            {% endif %}
-            <a href="{% url 'how_it_works' %}">How it works</a>
-            <span class="who">{{ user.get_role_display }} &middot; {{ user.get_full_name|default:user.username }}</span>
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn-accent">Logout</button>
-            </form>
-        </nav>
+        <aside class="sidebar">
+            <a class="brand" href="{% url 'home' %}">
+                <span class="brand-mark">R</span>
+                <span>
+                    <span class="brand-name">RISE</span><br>
+                    <span class="brand-tag">Predictive Student Analytics</span>
+                </span>
+            </a>
+            <nav class="sidebar-nav">
+                <span class="nav-group">Main</span>
+                {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+                    <a href="{% url 'dashboard' %}"><span class="nav-ico">&#9672;</span> Dashboard</a>
+                    <a href="{% url 'student_list' %}"><span class="nav-ico">&#9635;</span> Students</a>
+                    <a href="{% url 'intervention_list' %}"><span class="nav-ico">&#10010;</span> Interventions</a>
+                    <a href="{% url 'insights' %}"><span class="nav-ico">&#9710;</span> Insights</a>
+                    <a href="{% url 'school_report' %}"><span class="nav-ico">&#9636;</span> Report</a>
+                {% endif %}
+                {% if user.role == 'ADMIN' %}
+                    <span class="nav-group">Administration</span>
+                    <a href="{% url 'user_list' %}"><span class="nav-ico">&#9881;</span> Users</a>
+                    <a href="{% url 'activity_log' %}"><span class="nav-ico">&#9716;</span> Activity</a>
+                {% endif %}
+                {% if user.role == 'STUDENT' %}
+                    <span class="nav-group">Student</span>
+                    <a href="{% url 'student_dashboard' %}"><span class="nav-ico">&#9672;</span> My Dashboard</a>
+                {% elif user.role == 'PARENT' %}
+                    <span class="nav-group">Parent</span>
+                    <a href="{% url 'parent_dashboard' %}"><span class="nav-ico">&#9705;</span> My Children</a>
+                {% endif %}
+                <span class="nav-group">Support</span>
+                <a href="{% url 'how_it_works' %}"><span class="nav-ico">?</span> How it works</a>
+            </nav>
+            <div class="sidebar-footer">
+                <span class="avatar">{{ user.username|slice:":1"|upper }}</span>
+                <p class="who">
+                    <strong>{{ user.get_full_name|default:user.username }}</strong>
+                    {{ user.get_role_display }}
+                </p>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-accent">Logout</button>
+                </form>
+            </div>
+        </aside>
         {% endif %}
-    </header>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+        <div class="app-main">
+            {% if user.is_authenticated %}
+            <header class="topbar">
+                <button type="button" id="sidebar-toggle" class="icon-btn" aria-label="Toggle navigation">&#9776;</button>
+                <span class="topbar-title">RISE</span>
+                <span class="badge badge-neutral topbar-role">{{ user.get_role_display }}</span>
+            </header>
+            {% endif %}
+            <main>
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var path = location.pathname;
+            document.querySelectorAll('.sidebar-nav a').forEach(function (a) {
+                var href = a.getAttribute('href');
+                if (href && href !== '/' && (path === href || path.indexOf(href) !== -1)) {
+                    a.classList.add('current');
+                }
+            });
+            var toggle = document.getElementById('sidebar-toggle');
+            if (toggle) {
+                toggle.addEventListener('click', function () {
+                    document.body.classList.toggle('sidebar-open');
+                });
+                document.body.addEventListener('click', function (e) {
+                    if (document.body.classList.contains('sidebar-open') &&
+                        !e.target.closest('.sidebar') &&
+                        e.target !== toggle) {
+                        document.body.classList.remove('sidebar-open');
+                    }
+                });
+            }
+        })();
+    </script>
     {% endblock body %}
 </body>
 </html>
