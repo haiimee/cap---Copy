@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign in | RISE{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block body %}
+<div class="login-card">
+    <div class="login-brand">
+        <span class="brand-mark">R</span>
+        <h1>RISE</h1>
+        <p>Predictive Analytics for Student Academic Performance<br>and Early Intervention &middot; Triala NHS</p>
+    </div>
+    {% if form.errors %}
+    <p class="error">Invalid username or password.</p>
+    {% endif %}
+    <form method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        {{ form.username.label_tag }}
+        {{ form.username }}
+        {{ form.password.label_tag }}
+        {{ form.password }}
+        <button type="submit" class="btn">Sign in</button>
+    </form>
+    <p class="login-note">Triala National High School &middot; Senior High School</p>
+</div>
+{% endblock body %}

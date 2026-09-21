@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Add Grade | RISE{% endblock %}
+{% block content %}
+<h1>Add Grade</h1>
+<form method="post" class="form-card">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn">Save Grade</button>
+    <a class="btn btn-secondary" href="{% url 'student_list' %}">Cancel</a>
+</form>
+{% endblock %}

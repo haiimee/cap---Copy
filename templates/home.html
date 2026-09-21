@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}RISE | Predictive Student Analytics{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block body %}
+<div class="landing-hero">
+    <div class="landing-hero-inner">
+        <div class="landing-hero-text">
+            <span class="hero-eyebrow">Triala National High School &middot; Senior High School</span>
+            <div class="hero-brand">
+                <span class="hero-brand-mark">R</span>
+                <span class="hero-brand-name">RISE</span>
+            </div>
+            <h1>Catch at-risk students <span class="hl">before</span> they fall behind.</h1>
+            <p class="hero-sub">Predictive Analytics for Student Academic Performance and Early Intervention.
+            RISE uses machine learning to turn grades and behavioral records into early risk warnings &mdash; so
+            teachers and guidance counselors can act in time.</p>
+            <div class="hero-actions">
+                <a class="btn btn-accent" href="{% url 'login' %}">Sign in</a>
+                <a class="btn btn-secondary" href="{% url 'how_it_works' %}">How it works</a>
+            </div>
+        </div>
+        <figure class="landing-school">
+            <img src="{% static 'img/school.svg' %}" alt="Triala National High School">
+            <figcaption>Triala National High School &middot; Senior High School Department</figcaption>
+        </figure>
+    </div>
+</div>
+
+<main class="landing-main">
+    <section class="landing-section">
+        <h2>Why RISE?</h2>
+        <div class="feature-grid">
+            <div class="feature">
+                <span class="feature-icon">AI</span>
+                <h3>ML Risk Prediction</h3>
+                <p>A Random Forest model scores every student 0&ndash;100 and flags risk levels &mdash;
+                Low, Moderate, or High &mdash; from grades and behavior.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">EI</span>
+                <h3>Early Intervention</h3>
+                <p>Get recommended next steps per risk level and track tutoring, counseling, and parent
+                conferences &mdash; all in one place.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">IN</span>
+                <h3>Insights</h3>
+                <p>Compare risk before and after interventions, spot your weakest subjects, and measure which
+                interventions actually work.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">CS</span>
+                <h3>CSV Import &amp; Export</h3>
+                <p>Bulk-load students from spreadsheets or export predictions and school-wide reports for
+                your records.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">RO</span>
+                <h3>Role-Based Access</h3>
+                <p>Separate dashboards for administrators, teachers, guidance counselors, parents, and
+                students &mdash; everyone sees only what they should.</p>
+            </div>
+            <div class="feature">
+                <span class="feature-icon">OF</span>
+                <h3>Works Offline</h3>
+                <p>Fully self-contained &mdash; no internet or external services needed to run inside the
+                school environment.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section">
+        <h2>How it works</h2>
+        <div class="steps">
+            <div class="step"><span class="step-num">1</span><h3>Enter data</h3><p>Teachers record grades per
+                subject and behavioral attributes &mdash; absences, attendance, participation, homework.</p></div>
+            <div class="step"><span class="step-num">2</span><h3>Model predicts</h3><p>RISE computes GWA and
+                failed subjects, then scores each student's risk of falling behind.</p></div>
+            <div class="step"><span class="step-num">3</span><h3>Intervene early</h3><p>Guidance acts on the
+                highest-risk students and tracks the impact of every intervention.</p></div>
+        </div>
+    </section>
+
+    <section class="landing-section">
+        <h2>Risk levels</h2>
+        <div class="risk-row">
+            <div class="risk risk-low"><span class="badge badge-low">Low Risk</span><p>Score below 40. Student is on
+                track &mdash; continue current support.</p></div>
+            <div class="risk risk-moderate"><span class="badge badge-moderate">Moderate Risk</span><p>Score 40&ndash;69.
+                Offer tutoring or counseling and monitor closely.</p></div>
+            <div class="risk risk-high"><span class="badge badge-high">High Risk</span><p>Score 70+. Immediate
+                academic support, parent conference, and regular check-ins.</p></div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-cta">
+        <h2>Built on Django + scikit-learn</h2>
+        <p class="muted">Python &middot; SQLite &middot; Random Forest &middot; 99%+ accuracy on demo data</p>
+        <a class="btn btn-accent" href="{% url 'login' %}">Get started &rarr;</a>
+    </section>
+</main>
+{% endblock body %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}New User | RISE{% endblock %}
+{% block content %}
+<h1>Create User Account</h1>
+<p class="muted">After creating the account, give the user their username and password.</p>
+
+<form method="post" class="form-card">
+    {% csrf_token %}
+    {{ form }}
+    {% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+    <button type="submit" class="btn">Create user</button>
+    <a class="btn btn-secondary" href="{% url 'user_list' %}">Cancel</a>
+</form>
+{% endblock %}

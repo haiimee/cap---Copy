@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}{{ student.full_name }} | RISE{% endblock %}
+{% block content %}
+<div class="section section-header">
+    <h1 style="margin:0">{{ student.full_name }}</h1>
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'student_list' %}">All Students</a>
+        {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+        <a class="btn btn-secondary" href="{% url 'student_update' student.pk %}">Edit Profile</a>
+        <a class="btn btn-secondary" href="{% url 'student_report' student.pk %}">Report</a>
+        <a class="btn btn-accent" href="{% url 'intervention_create' %}?student={{ student.pk }}">New Intervention</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if latest_prediction %}
+<div class="section">
+    <div class="alert {% if latest_prediction.risk_level == 'HIGH' %}alert-warning{% else %}alert-info{% endif %}">
+        <strong>Latest risk:</strong>
+        <span class="badge badge-{{ latest_prediction.risk_level|lower }}">{{ latest_prediction.get_risk_level_display }}</span>
+        &mdash; risk score {{ latest_prediction.risk_score }}% (model v{{ latest_prediction.model_version }},
+        {{ latest_prediction.predicted_at|date:"M j, Y" }})
+    </div>
+</div>
+{% endif %}
+
+<div class="detail-grid">
+    <div class="card">
+        <h2>Profile</h2>
+        <dl class="detail-list">
+            <dt>LRN</dt><dd>{{ student.lrn }}</dd>
+            <dt>Name</dt><dd>{{ student.full_name }}</dd>
+            <dt>Sex</dt><dd>{{ student.get_sex_display }}</dd>
+            <dt>Birth date</dt><dd>{{ student.birth_date|date:"M j, Y" }}</dd>
+            <dt>Grade level</dt><dd>{{ student.grade_level }}</dd>
+            <dt>Strand</dt><dd>{{ student.strand }}</dd>
+            <dt>Section</dt><dd>{{ student.section }}</dd>
+            <dt>School year</dt><dd>{{ student.school_year }}</dd>
+            <dt>Status</dt><dd>{{ student.get_enrollment_status_display }}</dd>
+        </dl>
+    </div>
+
+    <div class="card">
+        <h2>Interventions</h2>
+        {% if interventions %}
+        <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Assigned to</th>
+                    <th>Start</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for iv in interventions %}
+                <tr>
+                    <td>{{ iv.get_intervention_type_display }}</td>
+                    <td><span class="badge badge-neutral">{{ iv.get_status_display }}</span></td>
+                    <td>{{ iv.assigned_to|default:"—" }}</td>
+                    <td>{{ iv.start_date|date:"M j, Y" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="muted">No interventions recorded.</p>
+        {% endif %}
+
+        {% if recommendations %}
+        <h2 style="margin-top:18px">Recommended next steps</h2>
+        <ul>
+            {% for key, label in recommendations %}
+            <li>{{ label }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2 style="margin:0">Grades</h2>
+        <div class="actions">
+            <a class="btn btn-secondary btn-small" href="{% url 'grade_create' %}?student={{ student.pk }}">Add Grade</a>
+            <a class="btn btn-secondary btn-small" href="{% url 'attribute_create' %}?student={{ student.pk }}">Add Attributes</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Subject</th>
+                <th>School Year</th>
+                <th>Term</th>
+                <th>Grade</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in records %}
+            <tr>
+                <td>{{ record.subject }}</td>
+                <td>{{ record.school_year }}</td>
+                <td>{{ record.get_term_display }}</td>
+                <td>{{ record.grade }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="muted">No grades entered yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Grade Trend</h2>
+    {% include "analytics/_grade_trend.html" %}
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2 style="margin:0">Attributes</h2>
+        {% if attributes %}<span class="muted">{{ attributes.school_year }} &middot; {{ attributes.get_term_display }}</span>{% endif %}
+    </div>
+    {% if attributes %}
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Absences</th>
+                <th>Tardiness</th>
+                <th>Attendance</th>
+                <th>Homework</th>
+                <th>Participation</th>
+                <th>Conduct</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{{ attributes.absences }}</td>
+                <td>{{ attributes.tardiness }}</td>
+                <td>{{ attributes.attendance_rate }}%</td>
+                <td>{{ attributes.homework_completion }}%</td>
+                <td>{{ attributes.participation }}%</td>
+                <td>{{ attributes.conduct_grade }}</td>
+            </tr>
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No attributes recorded.</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <h2>Prediction History</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Term</th>
+                <th>Risk Level</th>
+                <th>Score</th>
+                <th>Probability</th>
+                <th>Model</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pred in predictions %}
+            <tr>
+                <td>{{ pred.school_year }} {{ pred.term }}</td>
+                <td><span class="badge badge-{{ pred.risk_level|lower }}">{{ pred.get_risk_level_display }}</span></td>
+                <td>{{ pred.risk_score }}%</td>
+                <td>{{ pred.probability }}</td>
+                <td>v{{ pred.model_version }}</td>
+                <td>{{ pred.predicted_at|date:"M j, Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="muted">No predictions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

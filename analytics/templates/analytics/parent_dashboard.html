@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My Children | RISE{% endblock %}
+{% block content %}
+<h1>My Children</h1>
+{% if guardian is None %}
+<p class="muted">No guardian profile is linked to this account yet. Please see the administrator.</p>
+{% elif student_rows %}
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Grade / Strand</th>
+            <th>Section</th>
+            <th>Risk Level</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in student_rows %}
+        <tr>
+            <td>{{ row.student.full_name }}</td>
+            <td>Grade {{ row.student.grade_level }} &middot; {{ row.student.strand }}</td>
+            <td>{{ row.student.section }}</td>
+            <td>
+                {% if row.prediction %}
+                <span class="badge badge-{{ row.prediction.risk_level|lower }}">{{ row.prediction.risk_level }}</span>
+                {% else %}
+                <span class="badge badge-neutral">No prediction</span>
+                {% endif %}
+            </td>
+            <td><a class="btn btn-secondary btn-small" href="{% url 'student_detail' row.student.pk %}">View</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p class="muted">Performance scores and risk insights visible only for your children.</p>
+{% else %}
+<p class="muted">No students are linked to this guardian account yet.</p>
+{% endif %}
+{% endblock %}

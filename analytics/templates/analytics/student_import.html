@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Import Students | RISE{% endblock %}
+{% block content %}
+<h1>Import Students (CSV)</h1>
+<form method="post" enctype="multipart/form-data" class="form-card">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn">Import</button>
+    <a class="btn btn-secondary" href="{% url 'student_list' %}">Cancel</a>
+</form>
+{% if created is not None %}
+<div class="section alert alert-info">
+    <strong>Done:</strong> {{ created }} student(s) created, {{ skipped }} skipped (missing/duplicate LRN).
+</div>
+{% endif %}
+{% if form.errors %}
+<div class="section alert alert-warning">{{ form.errors }}</div>
+{% endif %}
+{% endblock %}

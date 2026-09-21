@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Retrain Model | RISE{% endblock %}
+{% block content %}
+<h1>Retrain the Prediction Model</h1>
+<p class="muted">Upload a CSV of labeled student records to retrain the at-risk classifier. This replaces the model in <code>ml_models/</code> and uses it for future predictions.</p>
+
+{% if success %}
+<div class="alert alert-info">
+    <strong>Model retrained successfully.</strong>
+</div>
+<div class="card">
+    <h2>Training Metrics &mdash; v{{ metrics.model_version }}</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Metric</th><th>Value</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>Training samples</td><td>{{ metrics.num_samples }} ({{ metrics.num_positive_at_risk }} at-risk)</td></tr>
+            <tr><td>Accuracy</td><td>{{ metrics.accuracy|floatformat:4 }}</td></tr>
+            <tr><td>Precision</td><td>{{ metrics.precision|floatformat:4 }}</td></tr>
+            <tr><td>Recall (at-risk)</td><td>{{ metrics.recall|floatformat:4 }}</td></tr>
+            <tr><td>F1 score</td><td>{{ metrics.f1_score|floatformat:4 }}</td></tr>
+            <tr><td>Cross-validation (CV-5)</td><td>{{ metrics.cv_mean_accuracy|floatformat:4 }} &plusmn; {{ metrics.cv_std_accuracy|floatformat:4 }}</td></tr>
+            <tr><td>Confusion matrix</td><td>{{ metrics.confusion_matrix }}</td></tr>
+        </tbody>
+    </table>
+    </div>
+    <a class="btn" href="{% url 'retrain' %}">Train again</a>
+</div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="form-card">
+    {% csrf_token %}
+    {{ form }}
+    {% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+    <button type="submit" class="btn">Retrain model</button>
+    <p class="helptext">Training can take 1&ndash;2 minutes. You can also retrain from the console with <code>python manage.py train_model</code>.</p>
+</form>
+{% endif %}
+{% endblock %}

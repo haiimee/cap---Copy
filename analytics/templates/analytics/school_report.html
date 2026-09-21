@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}School Report | RISE{% endblock %}
+{% block content %}
+<div class="section-header" style="margin-bottom:16px">
+    <h1 style="margin:0">School Risk Report</h1>
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'prediction_export' %}">Download CSV</a>
+        <a class="btn btn-secondary" href="{% url 'dashboard' %}">Dashboard</a>
+        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+</div>
+
+<div class="card">
+    <h2>RISE for Student Academic Performance Analysis</h2>
+    <p class="muted">Triala National High School &middot; Senior High School &middot; SY {{ school_year }}</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat"><div class="value">{{ totals.LOW }}</div><div class="label">Low Risk</div></div>
+    <div class="stat"><div class="value">{{ totals.MODERATE }}</div><div class="label">Moderate Risk</div></div>
+    <div class="stat high-risk"><div class="value">{{ totals.HIGH }}</div><div class="label">High Risk</div></div>
+</div>
+
+<div class="section">
+    <h2>Summary by Strand</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Strand</th><th>Low</th><th>Moderate</th><th>High</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+            {% for strand, counts in summary.items %}
+            <tr>
+                <td>{{ strand }}</td>
+                <td>{{ counts.low }}</td>
+                <td>{{ counts.moderate }}</td>
+                <td><span class="badge badge-high">{{ counts.high }}</span></td>
+                <td>{{ counts.total }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="muted">No predictions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Summary by Section</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Grade</th><th>Section</th><th>Low</th><th>Moderate</th><th>High</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+            {% for key, sec in section_summary.items %}
+            <tr>
+                <td>{{ sec.grade_level }}</td>
+                <td>{{ sec.label }}</td>
+                <td>{{ sec.low }}</td>
+                <td>{{ sec.moderate }}</td>
+                <td><span class="badge badge-high">{{ sec.high }}</span></td>
+                <td>{{ sec.total }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="muted">No predictions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Student Risk Detail</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>LRN</th><th>Student</th><th>Strand</th><th>Section</th><th>Risk</th><th>Score</th></tr>
+        </thead>
+        <tbody>
+            {% for pred in rows %}
+            <tr>
+                <td>{{ pred.student.lrn }}</td>
+                <td>{{ pred.student.full_name }}</td>
+                <td>{{ pred.student.strand }}</td>
+                <td>{{ pred.student.section }}</td>
+                <td><span class="badge badge-{{ pred.risk_level|lower }}">{{ pred.get_risk_level_display }}</span></td>
+                <td>{{ pred.risk_score }}%</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="muted">No predictions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <p class="muted" style="margin-top:14px">Generated {% now "F j, Y H:i" %} by RISE &middot; AI-assisted risk assessment &mdash; for guidance and intervention purposes.</p>
+</div>
+{% endblock %}

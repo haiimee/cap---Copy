@@ -1,0 +1,10 @@
+# RISE - Web-Based AI-Assisted Predictive Analytics System
+# Python 3.14.3
+
+Django==6.0.2
+
+# --- Phase 2: AI / Analytics ---
+numpy
+pandas
+scikit-learn
+joblib

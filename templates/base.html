@@ -1,0 +1,53 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}RISE{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block body %}
+    <header>
+        <a class="brand" href="{% url 'home' %}">
+            <span class="brand-mark">R</span>
+            <span>
+                <span class="brand-name">RISE</span><br>
+                <span class="brand-tag">Predictive Student Analytics</span>
+            </span>
+        </a>
+        {% if user.is_authenticated %}
+        <nav>
+            {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+                <a href="{% url 'dashboard' %}">Dashboard</a>
+                <a href="{% url 'student_list' %}">Students</a>
+                <a href="{% url 'intervention_list' %}">Interventions</a>
+                <a href="{% url 'insights' %}">Insights</a>
+                <a href="{% url 'school_report' %}">Report</a>
+            {% endif %}
+            {% if user.role == 'ADMIN' %}
+                <a href="{% url 'user_list' %}">Users</a>
+                <a href="{% url 'activity_log' %}">Activity</a>
+            {% endif %}
+            {% if user.role == 'STUDENT' %}
+                <a href="{% url 'student_dashboard' %}">My Dashboard</a>
+            {% elif user.role == 'PARENT' %}
+                <a href="{% url 'parent_dashboard' %}">My Children</a>
+            {% endif %}
+            <a href="{% url 'how_it_works' %}">How it works</a>
+            <span class="who">{{ user.get_role_display }} &middot; {{ user.get_full_name|default:user.username }}</span>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn-accent">Logout</button>
+            </form>
+        </nav>
+        {% endif %}
+    </header>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    {% endblock body %}
+</body>
+</html>

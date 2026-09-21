@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Students | RISE{% endblock %}
+{% block content %}
+<div class="section">
+    <div class="section-header">
+        <h1 style="margin:0">Students</h1>
+        <div class="actions">
+            <a class="btn btn-secondary" href="{% url 'student_import' %}">Import CSV</a>
+            <a class="btn btn-secondary" href="{% url 'student_export' %}">Export CSV</a>
+            <a class="btn" href="{% url 'student_create' %}">Add Student</a>
+        </div>
+    </div>
+
+    <form method="get" class="filters">
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="Search name or LRN...">
+        <select name="grade_level">
+            <option value="">Grade level</option>
+            {% for value, label in grade_levels %}
+            <option value="{{ value }}" {% if filters.grade_level == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="strand">
+            <option value="">Strand</option>
+            {% for value, label in strands %}
+            <option value="{{ value }}" {% if filters.strand == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn-secondary">Filter</button>
+        <a class="btn btn-secondary" href="{% url 'student_list' %}">Reset</a>
+    </form>
+</div>
+
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>LRN</th>
+            <th>Name</th>
+            <th>Grade / Strand</th>
+            <th>Section</th>
+            <th>Risk Level</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in student_rows %}
+        <tr>
+            <td>{{ row.student.lrn }}</td>
+            <td>{{ row.student.full_name }}</td>
+            <td>Grade {{ row.student.grade_level }} &middot; {{ row.student.strand }}</td>
+            <td>{{ row.student.section }}</td>
+            <td>
+                {% if row.prediction %}
+                    <span class="badge badge-{{ row.prediction.risk_level|lower }}">{{ row.prediction.risk_level }}</span>
+                {% else %}
+                    <span class="badge badge-neutral">No prediction</span>
+                {% endif %}
+            </td>
+            <td><a class="btn btn-secondary btn-small" href="{% url 'student_detail' row.student.pk %}">View</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="muted">No students found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{% if is_paginated %}
+<div class="pagination">
+    {% if page_obj.has_previous %}<a href="?page=1">first</a><a href="?page={{ page_obj.previous_page_number }}">prev</a>{% endif %}
+    <span class="current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">next</a><a href="?page={{ page_obj.paginator.num_pages }}">last</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

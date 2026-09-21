@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Insights | RISE{% endblock %}
+{% block content %}
+<h1>Insights</h1>
+<p class="muted">Analytics across the school &mdash; SY {{ school_year }}</p>
+
+<div class="section">
+    <div class="section-header">
+        <h2 style="margin:0">Risk by Strand &amp; Section</h2>
+        <span class="muted">Highest high-risk counts first</span>
+    </div>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Grade</th>
+                <th>Strand</th>
+                <th>Section</th>
+                <th>High</th>
+                <th>Moderate</th>
+                <th>Low</th>
+                <th>Total</th>
+                <th>At-risk rate</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in sections %}
+            <tr>
+                <td>{{ row.student__grade_level }}</td>
+                <td>{{ row.student__strand }}</td>
+                <td>{{ row.student__section }}</td>
+                <td><span class="badge badge-high">{{ row.high }}</span></td>
+                <td><span class="badge badge-moderate">{{ row.moderate }}</span></td>
+                <td><span class="badge badge-low">{{ row.low }}</span></td>
+                <td>{{ row.total }}</td>
+                <td>{{ row.high_rate }}%</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="muted">No predictions yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Weakest Subjects (Average Grade)</h2>
+    <div class="card">
+        {% for row in subjects %}
+        <div class="chart-bar-row">
+            <div class="chart-bar-label">{{ row.subject }}</div>
+            <div class="chart-bar-track">
+                <div class="chart-bar-fill" style="width: {{ row.avg_grade }}%; background: #c0392b;"></div>
+            </div>
+            <div class="chart-bar-value">{{ row.avg_grade }}</div>
+        </div>
+        {% empty %}
+        <p class="muted">No grade records yet.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2 style="margin:0">Intervention Effectiveness</h2>
+        <span class="muted">Risk score before vs. after</span>
+    </div>
+    {% if effectiveness %}
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Intervention</th>
+                <th>Status</th>
+                <th>Before</th>
+                <th>After</th>
+                <th>Change</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in effectiveness %}
+            <tr>
+                <td>{{ row.intervention.student.full_name }}</td>
+                <td>{{ row.intervention.get_intervention_type_display }}</td>
+                <td><span class="badge badge-neutral">{{ row.intervention.get_status_display }}</span></td>
+                <td>{{ row.before_score }}%</td>
+                <td>{{ row.after_score }}%</td>
+                <td>
+                    {% if row.improved %}
+                    <span class="badge badge-low">{{ row.change }} pts</span>
+                    {% else %}
+                    <span class="badge badge-high">+{{ row.change }} pts</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No interventions with an after-prediction available yet. Run predictions after recording interventions to see impact.</p>
+    {% endif %}
+</div>
+{% endblock %}
