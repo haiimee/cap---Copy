@@ -1,44 +1,47 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Students | RISE{% endblock %}
+{% block breadcrumb %}Students{% endblock %}
 {% block content %}
-<div class="section">
-    <div class="section-header">
-        <h1 style="margin:0">Students</h1>
-        <div class="actions">
-            <a class="btn btn-secondary" href="{% url 'student_import' %}">Import CSV</a>
-            <a class="btn btn-secondary" href="{% url 'student_export' %}">Export CSV</a>
-            <a class="btn" href="{% url 'student_create' %}">Add Student</a>
-        </div>
+<div class="page-head">
+    <div>
+        <h1>{% icon 'students' size=24 class_='page-title-ico' %}Students</h1>
+        <p class="sub">Search, filter, and manage student records.</p>
     </div>
-
-    <form method="get" class="filters">
-        <input type="text" name="q" value="{{ filters.q }}" placeholder="Search name or LRN...">
-        <select name="grade_level">
-            <option value="">Grade level</option>
-            {% for value, label in grade_levels %}
-            <option value="{{ value }}" {% if filters.grade_level == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        <select name="strand">
-            <option value="">Strand</option>
-            {% for value, label in strands %}
-            <option value="{{ value }}" {% if filters.strand == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        <button type="submit" class="btn-secondary">Filter</button>
-        <a class="btn btn-secondary" href="{% url 'student_list' %}">Reset</a>
-    </form>
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'student_import' %}">{% icon 'upload' size=15 %} Import CSV</a>
+        <a class="btn btn-secondary" href="{% url 'student_export' %}">{% icon 'download' size=15 %} Export CSV</a>
+        <a class="btn" href="{% url 'student_create' %}">{% icon 'plus' size=15 %} Add Student</a>
+    </div>
 </div>
+
+<form method="get" class="filters">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search name or LRN...">
+    <select name="grade_level">
+        <option value="">Grade level</option>
+        {% for value, label in grade_levels %}
+        <option value="{{ value }}" {% if filters.grade_level == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <select name="strand">
+        <option value="">Strand</option>
+        {% for value, label in strands %}
+        <option value="{{ value }}" {% if filters.strand == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit" class="btn-secondary">{% icon 'filter' size=15 %} Filter</button>
+    <a class="btn btn-secondary" href="{% url 'student_list' %}">Reset</a>
+</form>
 
 <div class="table-wrap">
 <table>
     <thead>
         <tr>
-            <th>LRN</th>
-            <th>Name</th>
-            <th>Grade / Strand</th>
+            <th><a class="sortable {% if sort == 'lrn' %}sorted{% endif %}" href="{{ sort_links.lrn }}">LRN{% if sort == 'lrn' %}<span class="sort-arrow">{{ sort_arrow }}</span>{% endif %}</a></th>
+            <th><a class="sortable {% if sort == 'name' %}sorted{% endif %}" href="{{ sort_links.name }}">Name{% if sort == 'name' %}<span class="sort-arrow">{{ sort_arrow }}</span>{% endif %}</a></th>
+            <th><a class="sortable {% if sort == 'strand' %}sorted{% endif %}" href="{{ sort_links.strand }}">Grade / Strand{% if sort == 'strand' %}<span class="sort-arrow">{{ sort_arrow }}</span>{% endif %}</a></th>
             <th>Section</th>
-            <th>Risk Level</th>
+            <th><a class="sortable {% if sort == 'risk' %}sorted{% endif %}" href="{{ sort_links.risk }}">Risk Level{% if sort == 'risk' %}<span class="sort-arrow">{{ sort_arrow }}</span>{% endif %}</a></th>
             <th></th>
         </tr>
     </thead>
@@ -46,7 +49,7 @@
         {% for row in student_rows %}
         <tr>
             <td>{{ row.student.lrn }}</td>
-            <td>{{ row.student.full_name }}</td>
+            <td><strong>{{ row.student.full_name }}</strong></td>
             <td>Grade {{ row.student.grade_level }} &middot; {{ row.student.strand }}</td>
             <td>{{ row.student.section }}</td>
             <td>
@@ -56,7 +59,7 @@
                     <span class="badge badge-neutral">No prediction</span>
                 {% endif %}
             </td>
-            <td><a class="btn btn-secondary btn-small" href="{% url 'student_detail' row.student.pk %}">View</a></td>
+            <td><a class="btn btn-secondary btn-small" href="{% url 'student_detail' row.student.pk %}">{% icon 'eye' size=14 %} View</a></td>
         </tr>
         {% empty %}
         <tr><td colspan="6" class="muted">No students found.</td></tr>
@@ -67,9 +70,9 @@
 
 {% if is_paginated %}
 <div class="pagination">
-    {% if page_obj.has_previous %}<a href="?page=1">first</a><a href="?page={{ page_obj.previous_page_number }}">prev</a>{% endif %}
+    {% if page_obj.has_previous %}<a href="?page=1">first</a><a href="?page={{ page_obj.previous_page_number }}">{% icon 'chev-left' size=14 %} prev</a>{% endif %}
     <span class="current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">next</a><a href="?page={{ page_obj.paginator.num_pages }}">last</a>{% endif %}
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">next {% icon 'chev-right' size=14 %}</a><a href="?page={{ page_obj.paginator.num_pages }}">last</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

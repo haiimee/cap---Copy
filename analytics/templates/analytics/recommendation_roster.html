@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Recommendation Roster | RISE{% endblock %}
+{% block breadcrumb %}Roster{% endblock %}
+{% block content %}
+<div class="page-head" style="margin-bottom:16px">
+    <div>
+        <h1>{% icon 'roster' size=24 class_='page-title-ico' %}Guidance Recommendation Roster</h1>
+        <p class="sub">High-risk students and recommended next steps &mdash; SY {{ school_year }}</p>
+    </div>
+    <div class="actions">
+        <a class="btn btn-secondary" href="{% url 'school_report' %}">{% icon 'report' size=15 %} School Report</a>
+        <button type="button" class="btn" onclick="window.print()">{% icon 'print' size=15 %} Print / Save PDF</button>
+    </div>
+</div>
+
+<div class="card">
+    <h2>RISE for Student Academic Performance Analysis</h2>
+    <p class="muted">Triala National High School &middot; Senior High School &middot; SY {{ school_year }} &middot; {{ total_high }} high-risk student(s)</p>
+</div>
+
+{% for strand, predictions in roster.items %}
+<div class="section">
+    <h2>{{ strand }}</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>LRN</th><th>Student</th><th>Section</th><th>Risk Score</th></tr>
+        </thead>
+        <tbody>
+        {% for pred in predictions %}
+            <tr>
+                <td>{{ pred.student.lrn }}</td>
+                <td><strong>{{ pred.student.full_name }}</strong></td>
+                <td>{{ pred.student.section }}</td>
+                <td>{{ pred.risk_score }}%</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% empty %}
+<p class="muted">No high-risk students in the latest prediction run.</p>
+{% endfor %}
+
+<div class="section">
+    <h2>Recommended Interventions (High Risk)</h2>
+    <div class="card">
+        <ul>
+        {% for key, label in recommendations %}
+            <li>{{ label }}</li>
+        {% endfor %}
+        </ul>
+        <p class="muted" style="margin-top:14px">Generated {% now "F j, Y H:i" %} by RISE &middot; for guidance and intervention purposes.</p>
+    </div>
+</div>
+{% endblock %}

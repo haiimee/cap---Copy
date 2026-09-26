@@ -1,4 +1,5 @@
 {% load static %}
+{% load ui %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -23,26 +24,36 @@
             <nav class="sidebar-nav">
                 <span class="nav-group">Main</span>
                 {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
-                    <a href="{% url 'dashboard' %}"><span class="nav-ico">&#9672;</span> Dashboard</a>
-                    <a href="{% url 'student_list' %}"><span class="nav-ico">&#9635;</span> Students</a>
-                    <a href="{% url 'intervention_list' %}"><span class="nav-ico">&#10010;</span> Interventions</a>
-                    <a href="{% url 'insights' %}"><span class="nav-ico">&#9710;</span> Insights</a>
-                    <a href="{% url 'school_report' %}"><span class="nav-ico">&#9636;</span> Report</a>
+                    <a href="{% url 'dashboard' %}">{% icon 'dashboard' %} Dashboard</a>
+                    <a href="{% url 'student_list' %}">{% icon 'students' %} Students</a>
+                    <a href="{% url 'intervention_list' %}">{% icon 'interventions' %} Interventions</a>
+                    <a href="{% url 'insights' %}">{% icon 'insights' %} Insights</a>
+                    <a href="{% url 'school_report' %}">{% icon 'report' %} Report</a>
+                    <a href="{% url 'recommendation_roster' %}">{% icon 'roster' %} Roster</a>
+                    <span class="nav-group">Case Management</span>
+                    <a href="{% url 'meeting_list' %}">{% icon 'calendar' %} Meetings</a>
+                    <a href="{% url 'escalation_list' %}">{% icon 'escalation' %} Escalations</a>
+                    <a href="{% url 'message_list' %}">{% icon 'messages' %} Messages</a>
                 {% endif %}
                 {% if user.role == 'ADMIN' %}
                     <span class="nav-group">Administration</span>
-                    <a href="{% url 'user_list' %}"><span class="nav-ico">&#9881;</span> Users</a>
-                    <a href="{% url 'activity_log' %}"><span class="nav-ico">&#9716;</span> Activity</a>
+                    <a href="{% url 'user_list' %}">{% icon 'users' %} Users</a>
+                    <a href="{% url 'activity_log' %}">{% icon 'activity' %} Activity</a>
+                    <a href="{% url 'settings' %}">{% icon 'settings' %} Settings</a>
+                    <a href="{% url 'consent_list' %}">{% icon 'consent' %} Consents</a>
                 {% endif %}
                 {% if user.role == 'STUDENT' %}
                     <span class="nav-group">Student</span>
-                    <a href="{% url 'student_dashboard' %}"><span class="nav-ico">&#9672;</span> My Dashboard</a>
+                    <a href="{% url 'student_dashboard' %}">{% icon 'dashboard' %} My Dashboard</a>
+                    <a href="{% url 'message_list' %}">{% icon 'messages' %} Messages</a>
                 {% elif user.role == 'PARENT' %}
                     <span class="nav-group">Parent</span>
-                    <a href="{% url 'parent_dashboard' %}"><span class="nav-ico">&#9705;</span> My Children</a>
+                    <a href="{% url 'parent_dashboard' %}">{% icon 'students' %} My Children</a>
+                    <a href="{% url 'consent' %}">{% icon 'consent' %} Consent</a>
+                    <a href="{% url 'message_list' %}">{% icon 'messages' %} Messages</a>
                 {% endif %}
                 <span class="nav-group">Support</span>
-                <a href="{% url 'how_it_works' %}"><span class="nav-ico">?</span> How it works</a>
+                <a href="{% url 'how_it_works' %}">{% icon 'help' %} How it works</a>
             </nav>
             <div class="sidebar-footer">
                 <span class="avatar">{{ user.username|slice:":1"|upper }}</span>
@@ -52,7 +63,7 @@
                 </p>
                 <form method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-accent">Logout</button>
+                    <button type="submit" class="btn btn-accent">{% icon 'logout' size=14 %} Logout</button>
                 </form>
             </div>
         </aside>
@@ -60,9 +71,25 @@
         <div class="app-main">
             {% if user.is_authenticated %}
             <header class="topbar">
-                <button type="button" id="sidebar-toggle" class="icon-btn" aria-label="Toggle navigation">&#9776;</button>
-                <span class="topbar-title">RISE</span>
+                <button type="button" id="sidebar-toggle" class="icon-btn" aria-label="Toggle navigation">{% icon 'menu' %}</button>
+                <span class="topbar-title"><span class="crumb-sep"></span>{% block breadcrumb %}RISE{% endblock %}</span>
+                <span style="flex:1"></span>
+                <a class="icon-btn icon-link" href="{% url 'message_list' %}" aria-label="Messages" title="Messages">{% icon 'messages' %}</a>
+                <a class="icon-btn icon-link bell" href="{% url 'notifications' %}" aria-label="Notifications" title="Notifications">
+                    {% icon 'bell' %}
+                    {% if unread_notifications > 0 %}
+                        <span class="bell-badge" data-count="{{ unread_notifications }}">{{ unread_notifications }}</span>
+                    {% endif %}
+                </a>
                 <span class="badge badge-neutral topbar-role">{{ user.get_role_display }}</span>
+                <div class="topbar-user">
+                    <div class="who">
+                        <span class="nm">{{ user.get_full_name|default:user.username }}</span><br>
+                        <span class="rl">{{ user.get_role_display }}</span>
+                    </div>
+                    <span class="avatar avatar-sm">{{ user.username|slice:":1"|upper }}</span>
+                </div>
+                <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle dark mode">{% icon 'sun' %}</button>
             </header>
             {% endif %}
             <main>
@@ -90,6 +117,28 @@
                         e.target !== toggle) {
                         document.body.classList.remove('sidebar-open');
                     }
+                });
+            }
+            var themeBtn = document.getElementById('theme-toggle');
+            if (themeBtn) {
+                var iconWrap = themeBtn;
+                var saved = null;
+                try { saved = localStorage.getItem('rise-theme'); } catch (e) {}
+                function setIcon(dark) {
+                    iconWrap.innerHTML = dark
+                        ? '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+                        : '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+                }
+                if (saved === 'dark') {
+                    document.body.classList.add('dark');
+                }
+                setIcon(saved === 'dark');
+                themeBtn.addEventListener('click', function () {
+                    var dark = document.body.classList.toggle('dark');
+                    setIcon(dark);
+                    try {
+                        localStorage.setItem('rise-theme', dark ? 'dark' : 'light');
+                    } catch (e) {}
                 });
             }
         })();

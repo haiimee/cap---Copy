@@ -13,6 +13,24 @@ from .features import FEATURE_COLUMNS, derive_at_risk
 MODEL_VERSION = "1.0.0"
 
 
+def feature_importance_table(model):
+    names = FEATURE_COLUMNS
+    importances = model.feature_importances_
+    pairs = sorted(zip(names, importances), key=lambda pair: -pair[1])
+    return [
+        {"feature": name, "importance": round(float(value), 4)}
+        for name, value in pairs
+    ]
+
+
+def current_feature_importances():
+    path = model_dir() / "model.joblib"
+    if not path.exists():
+        return None
+    model = joblib.load(path)
+    return feature_importance_table(model)
+
+
 def retrain_from_frame(frame, min_rows=200):
     required = set(FEATURE_COLUMNS)
     missing = required - set(frame.columns)
@@ -73,6 +91,7 @@ def train_model(X, y, seed=42, cv_folds=5):
         "cv_mean_accuracy": float(cv_scores.mean()),
         "cv_std_accuracy": float(cv_scores.std()),
         "confusion_matrix": confusion_matrix(y_test, y_pred).tolist(),
+        "feature_importances": feature_importance_table(model),
     }
     return model, metrics
 

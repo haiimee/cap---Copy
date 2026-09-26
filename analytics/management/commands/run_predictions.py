@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
+from accounts.models import User
 from analytics.models import RiskPrediction, Student
 from analytics.ml import dataset, train
 from analytics.ml.predictor import Predictor
@@ -33,6 +34,7 @@ class Command(BaseCommand):
         created = 0
         updated = 0
         by_level = {"LOW": 0, "MODERATE": 0, "HIGH": 0}
+        alerts = []
 
         for _, row in frame.iterrows():
             features = {
@@ -58,6 +60,22 @@ class Command(BaseCommand):
             else:
                 updated += 1
             by_level[risk_level] += 1
+            if risk_level in ("HIGH", "MODERATE"):
+                alerts.append((student, risk_level, risk_score))
+
+        if alerts:
+            from analytics.models import Notification
+            from analytics.services import notify_user
+
+            roles = ["TEACHER", "GUIDANCE", "ADMIN"]
+            recipients = User.objects.filter(role__in=roles, is_active=True)
+            for student, level, score in alerts:
+                label = "HIGH risk" if level == "HIGH" else "Moderate risk"
+                title = f"{label} flagged: {student.full_name}"
+                message = f"Risk score {score}% for {school_year} {term}."
+                link = f"/students/{student.pk}/"
+                for user in recipients:
+                    notify_user(user, Notification.Kind.RISK, title, message, link, student)
 
         self.stdout.write(
             self.style.SUCCESS(

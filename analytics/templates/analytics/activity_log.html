@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Activity Log | RISE{% endblock %}
+{% block breadcrumb %}Activity Log{% endblock %}
 {% block content %}
-<h1>Activity Log</h1>
-<p class="muted">Recent actions recorded across the system (most recent first).</p>
+<div class="page-head">
+    <div>
+        <h1>{% icon 'activity' size=24 class_='page-title-ico' %}Activity Log</h1>
+        <p class="sub">Recent actions recorded across the system (most recent first).</p>
+    </div>
+</div>
 
 {% if logs %}
 <div class="table-wrap">
@@ -27,12 +33,12 @@
 
 {% if is_paginated %}
 <div class="pagination">
-    {% if page_obj.has_previous %}<a href="?page=1">first</a><a href="?page={{ page_obj.previous_page_number }}">prev</a>{% endif %}
+    {% if page_obj.has_previous %}<a href="?page=1">first</a><a href="?page={{ page_obj.previous_page_number }}">{% icon 'chev-left' size=14 %} prev</a>{% endif %}
     <span class="current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">next</a><a href="?page={{ page_obj.paginator.num_pages }}">last</a>{% endif %}
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">next {% icon 'chev-right' size=14 %}</a><a href="?page={{ page_obj.paginator.num_pages }}">last</a>{% endif %}
 </div>
 {% endif %}
 {% else %}
-<p class="muted">No activity recorded yet.</p>
+<div class="card"><p class="muted">No activity recorded yet.</p></div>
 {% endif %}
 {% endblock %}

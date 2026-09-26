@@ -5,15 +5,28 @@ from django.urls import reverse
 from accounts.models import User
 from django.test import TestCase
 
-from .forms import AcademicRecordForm, InterventionForm, StudentForm
+from .forms import (
+    AcademicRecordForm,
+    InterventionForm,
+    StudentForm,
+    SystemSettingsForm,
+)
 from .models import (
     AcademicRecord,
+    CaseNote,
+    Consent,
+    Escalation,
     Guardian,
     Intervention,
+    Meeting,
+    Message,
+    Notification,
     RiskPrediction,
     Student,
     StudentAttribute,
+    SystemSetting,
 )
+from . import services
 
 
 class Phase3DataTests(TestCase):
@@ -496,3 +509,506 @@ class Phase4FeatureTests(TestCase):
         )
         from .models import ActivityLog
         self.assertTrue(ActivityLog.objects.filter(action="student.created").exists())
+
+
+class Phase5SuggestionTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            "admin5", "a@risel", "pass", role=User.Role.ADMIN
+        )
+        self.teacher = User.objects.create_user(
+            "teacher5", "t@risel", "pass", role=User.Role.TEACHER
+        )
+        self.student = Student.objects.create(
+            lrn="136400000041",
+            first_name="Risa",
+            last_name="Seed",
+            sex="F",
+            birth_date=date(2009, 1, 1),
+            grade_level="11",
+            strand="STEM",
+            section="Galileo",
+            school_year="2025-2026",
+        )
+        self.low_student = Student.objects.create(
+            lrn="136400000042",
+            first_name="Kyle",
+            last_name="Low",
+            sex="M",
+            birth_date=date(2008, 3, 3),
+            grade_level="11",
+            strand="ABM",
+            section="Keynes",
+            school_year="2025-2026",
+        )
+        RiskPrediction.objects.create(
+            student=self.student,
+            school_year="2025-2026",
+            term="Q2",
+            risk_level="HIGH",
+            risk_score=88.0,
+            probability=0.88,
+            model_version="1.0.0",
+        )
+        RiskPrediction.objects.create(
+            student=self.low_student,
+            school_year="2025-2026",
+            term="Q2",
+            risk_level="LOW",
+            risk_score=12.0,
+            probability=0.12,
+            model_version="1.0.0",
+        )
+
+    def test_dashboard_renders_strand_overview_and_activity(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Risk by Strand")
+        self.assertContains(response, "STEM")
+        self.assertContains(response, "Recent Activity")
+
+    def test_student_list_sorts_by_risk(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("student_list") + "?sort=risk&order=desc")
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertLess(content.index("Risa"), content.index("Kyle"))
+
+    def test_student_list_sorts_by_lrn(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("student_list") + "?sort=lrn&order=asc")
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertLess(content.index("136400000041"), content.index("136400000042"))
+
+    def test_recommendation_roster_high_only(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("recommendation_roster"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Risa")
+        self.assertNotContains(response, "Kyle")
+        self.assertContains(response, "STEM")
+
+    def test_insights_renders_outcome_summary(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("insights"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Interventions tracked")
+
+    def test_student_report_has_risk_trend(self):
+        self.client.login(username="teacher5", password="pass")
+        response = self.client.get(reverse("student_report", args=[self.student.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Risk Score Trend")
+
+    def test_retrain_page_shows_current_importance(self):
+        import shutil
+
+        from django.conf import settings
+        from analytics.ml import train as train_mod
+
+        model_dir = train_mod.model_dir()
+        if (model_dir / "model.joblib").exists():
+            self.client.login(username="teacher5", password="pass")
+            response = self.client.get(reverse("retrain"))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Feature Importance")
+
+    def test_retrain_metrics_include_importance(self):
+        import numpy as np
+
+        from analytics.ml.features import FEATURE_COLUMNS
+        from analytics.ml.train import train_model
+
+        model, metrics = train_model(
+            np.ones((20, 8)),
+            np.array([0, 1] * 10),
+        )
+        self.assertIn("feature_importances", metrics)
+        self.assertEqual(len(metrics["feature_importances"]), len(FEATURE_COLUMNS))
+
+    def test_student_import_reports_duplicates(self):
+        import csv
+        import io
+
+        self.client.login(username="teacher5", password="pass")
+        stream = io.StringIO()
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=["lrn", "first_name", "last_name"],
+        )
+        writer.writeheader()
+        writer.writerow({"lrn": "136400000041", "first_name": "Dup", "last_name": "One"})
+        writer.writerow({"lrn": "", "first_name": "No", "last_name": "Lrn"})
+        writer.writerow({"lrn": "136400000099", "first_name": "New", "last_name": "Two"})
+        response = self.client.post(
+            reverse("student_import"),
+            {"csv_file": io.BytesIO(stream.getvalue().encode("utf-8"))},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Student.objects.filter(lrn="136400000099").exists())
+        self.assertContains(response, "duplicate LRN")
+        self.assertNotContains(response, "skipped (missing/duplicate LRN)")
+
+
+class Phase6FeatureTests(TestCase):
+    """Notifications, risk factors, case notes, meetings, escalations, settings, consent, messages."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            "admin6", "a@risel", "pass", role=User.Role.ADMIN
+        )
+        self.teacher = User.objects.create_user(
+            "teacher6", "t@risel", "pass", role=User.Role.TEACHER
+        )
+        self.guidance = User.objects.create_user(
+            "guidance6", "g@risel", "pass", role=User.Role.GUIDANCE
+        )
+        self.parent_user = User.objects.create_user(
+            "parent6", "p@risel", "pass", role=User.Role.PARENT
+        )
+        self.student_user = User.objects.create_user(
+            "student6", "s@risel", "pass", role=User.Role.STUDENT
+        )
+        self.student = Student.objects.create(
+            lrn="136400000051",
+            first_name="Nora",
+            last_name="Faith",
+            sex="F",
+            birth_date=date(2008, 1, 1),
+            grade_level="12",
+            strand="HUMSS",
+            section="Rizal",
+            school_year="2025-2026",
+            user=self.student_user,
+        )
+        self.tag = StudentAttribute.objects.create(
+            student=self.student,
+            school_year="2025-2026",
+            term="Q2",
+            absences=9,
+            tardiness=5,
+            attendance_rate="78.00",
+            homework_completion="60.00",
+            participation="65.00",
+            conduct_grade="72.00",
+        )
+        self.guardian = Guardian.objects.create(
+            user=self.parent_user, relationship="MOTHER", phone="0917"
+        )
+        self.guardian.students.add(self.student)
+        self.prediction = RiskPrediction.objects.create(
+            student=self.student,
+            school_year="2025-2026",
+            term="Q2",
+            risk_level="HIGH",
+            risk_score=85.0,
+            probability=0.85,
+            model_version="1.0.0",
+        )
+
+    # ---------- Notifications ----------
+
+    def test_notification_list_requires_login(self):
+        response = self.client.get(reverse("notifications"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_notification_list_marks_and_reads(self):
+        from .services import notify_user
+
+        notify_user(self.teacher, "RISK", "Alert for Student 1")
+        notify_user(self.teacher, "RISK", "Alert for Student 2")
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.get(reverse("notifications"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Student 1")
+
+        response = self.client.get(reverse("notification_read_all"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Notification.objects.filter(user=self.teacher, is_read=False).count(), 0)
+
+    def test_notification_mark_read_redirects_to_link(self):
+        from .services import notify_user
+
+        notification = notify_user(
+            self.teacher,
+            "MEETING",
+            "Meeting scheduled",
+            link="/students/5/",
+        )
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.get(reverse("notification_read", args=[notification.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].endswith("/students/5/"))
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+    def test_notifications_scoped_to_user(self):
+        from .services import notify_user
+
+        notify_user(self.guidance, "SYSTEM", "Guidance only")
+        self.client.login(username="teacher6", password="pass")
+        content = self.client.get(reverse("notifications")).content.decode()
+        self.assertNotIn("Guidance only", content)
+
+    # ---------- Risk factors ----------
+
+    def test_student_risk_factors_returns_ranked_factors(self):
+        factors = services.student_risk_factors(self.student, self.tag)
+        self.assertEqual(len(factors), 4)
+        contributions = [f["contribution"] for f in factors]
+        self.assertEqual(contributions, sorted(contributions, reverse=True))
+        labels = {f["label"] for f in factors}
+        self.assertIn("Attendance rate", labels)
+        # Low attendance should contribute strongly for this student.
+        attendance = next(f for f in factors if f["feature"] == "attendance_rate")
+        self.assertGreater(attendance["contribution"], 0)
+
+    # ---------- Case notes ----------
+
+    def test_casenote_create_sets_author_and_notifies_parent(self):
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.post(
+            reverse("casenote_create", args=[self.student.pk]),
+            {"student": self.student.pk, "category": "COUNSELING", "note": "Met with student."},
+        )
+        self.assertEqual(response.status_code, 302)
+        note = CaseNote.objects.get()
+        self.assertEqual(note.author, self.teacher)
+        self.assertTrue(
+            Notification.objects.filter(user=self.parent_user, kind="CONSENT").exists()
+        )
+
+    def test_casenote_blocked_for_parents(self):
+        self.client.login(username="parent6", password="pass")
+        response = self.client.get(reverse("casenote_create", args=[self.student.pk]))
+        self.assertIn(response.status_code, (302, 403))
+
+    # ---------- Meetings ----------
+
+    def test_meeting_create_and_list(self):
+        self.client.login(username="guidance6", password="pass")
+        response = self.client.post(
+            reverse("meeting_create"),
+            {
+                "student": self.student.pk,
+                "advisor": self.guidance.pk,
+                "scheduled_at": "2026-02-01T10:30",
+                "purpose": "Review support plan",
+                "status": "SCHEDULED",
+                "notes": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        meeting = Meeting.objects.get()
+        self.assertEqual(meeting.created_by, self.guidance)
+        self.assertTrue(
+            Notification.objects.filter(user=self.parent_user, kind="MEETING").exists()
+        )
+        response = self.client.get(reverse("meeting_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Review support plan")
+
+    def test_meeting_update_status(self):
+        meeting = Meeting.objects.create(
+            student=self.student,
+            advisor=self.guidance,
+            scheduled_at="2026-02-01T10:30:00Z",
+            purpose="Check-in",
+            status="SCHEDULED",
+            created_by=self.guidance,
+        )
+        self.client.login(username="guidance6", password="pass")
+        response = self.client.post(
+            reverse("meeting_update", args=[meeting.pk]),
+            {
+                "student": self.student.pk,
+                "advisor": self.guidance.pk,
+                "scheduled_at": "2026-02-01T10:30",
+                "purpose": "Check-in",
+                "status": "COMPLETED",
+                "notes": "Went well.",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        meeting.refresh_from_db()
+        self.assertEqual(meeting.status, "COMPLETED")
+
+    # ---------- Escalations ----------
+
+    def test_escalation_create_and_review(self):
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.post(
+            reverse("escalation_create"),
+            {
+                "student": self.student.pk,
+                "reason": "Repeated absence despite support.",
+                "status": "OPEN",
+                "resolution_notes": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        escalation = Escalation.objects.get()
+        self.assertEqual(escalation.raised_by, self.teacher)
+
+        self.client.login(username="admin6", password="pass")
+        response = self.client.post(
+            reverse("escalation_update", args=[escalation.pk]),
+            {
+                "student": self.student.pk,
+                "reason": escalation.reason,
+                "status": "RESOLVED",
+                "resolution_notes": "Guidance contacted family.",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        escalation.refresh_from_db()
+        self.assertEqual(escalation.status, "RESOLVED")
+        self.assertEqual(escalation.handled_by, self.admin)
+        self.assertIsNotNone(escalation.resolved_at)
+
+    def test_escalation_list_filter(self):
+        Escalation.objects.create(
+            student=self.student,
+            raised_by=self.teacher,
+            reason="First case",
+            status="OPEN",
+        )
+        self.client.login(username="guidance6", password="pass")
+        response = self.client.get(reverse("escalation_list") + "?status=OPEN")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "First case")
+
+    # ---------- Settings ----------
+
+    def test_settings_form_rejects_high_below_moderate(self):
+        form = SystemSettingsForm(
+            data={
+                "risk_threshold_high": "0.30",
+                "risk_threshold_moderate": "0.60",
+                "attendance_warning": "80",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("risk_threshold_moderate", form.errors)
+
+    def test_settings_view_updates_thresholds(self):
+        self.client.login(username="admin6", password="pass")
+        response = self.client.post(
+            reverse("settings"),
+            {
+                "risk_threshold_high": "0.75",
+                "risk_threshold_moderate": "0.50",
+                "attendance_warning": "85",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(SystemSetting.objects.get(key="risk_threshold_high").value, "0.75")
+
+    def test_settings_admin_only(self):
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.get(reverse("settings"))
+        self.assertEqual(response.status_code, 403)
+
+    # ---------- Consent ----------
+
+    def test_consent_view_parent_only(self):
+        self.client.login(username="parent6", password="pass")
+        response = self.client.get(reverse("consent"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Nora")
+        self.client.login(username="teacher6", password="pass")
+        self.assertEqual(self.client.get(reverse("consent")).status_code, 403)
+
+    def test_consent_submit_grants_and_notifies_admin(self):
+        self.client.login(username="parent6", password="pass")
+        response = self.client.post(
+            reverse("consent"),
+            {"student": self.student.pk, "is_consented": "on", "scope": "Data consent."},
+        )
+        self.assertEqual(response.status_code, 302)
+        consent = Consent.objects.get(student=self.student)
+        self.assertTrue(consent.is_consented)
+        self.assertEqual(consent.giver, self.parent_user)
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.admin, kind="CONSENT"
+            ).exists()
+        )
+
+    def test_consent_pending_list_staff_only(self):
+        self.client.login(username="guidance6", password="pass")
+        response = self.client.get(reverse("consent_list"))
+        self.assertEqual(response.status_code, 200)
+        self.client.login(username="student6", password="pass")
+        self.assertIn(self.client.get(reverse("consent_list")).status_code, (302, 403))
+
+    def test_dashboard_renders_with_pending_consent_without_giver(self):
+        Consent.objects.create(student=self.student, is_consented=False, scope="Waiting")
+        self.client.login(username="guidance6", password="pass")
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Consent pending")
+        self.assertContains(response, "Nora")
+
+    # ---------- Messages ----------
+
+    def test_message_compose_and_detail(self):
+        self.client.login(username="parent6", password="pass")
+        response = self.client.post(
+            reverse("message_create"),
+            {
+                "recipient": self.teacher.pk,
+                "student": self.student.pk,
+                "subject": "About Nora",
+                "body": "Please update us on her progress.",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        message = Message.objects.get()
+        self.assertEqual(message.sender, self.parent_user)
+        self.assertTrue(
+            Notification.objects.filter(user=self.teacher, kind="MESSAGE").exists()
+        )
+
+        # Recipient marks read on detail.
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.get(reverse("message_detail", args=[message.pk]))
+        self.assertEqual(response.status_code, 200)
+        message.refresh_from_db()
+        self.assertTrue(message.is_read)
+
+    def test_message_detail_scoped_to_participants(self):
+        message = Message.objects.create(
+            sender=self.parent_user,
+            recipient=self.guidance,
+            student=self.student,
+            subject="Private",
+            body="Sensitive",
+        )
+        self.client.login(username="teacher6", password="pass")
+        response = self.client.get(reverse("message_detail", args=[message.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_contact_staff_prefills_student(self):
+        self.client.login(username="parent6", password="pass")
+        response = self.client.get(reverse("contact_staff", args=[self.student.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Nora")
+
+    def test_student_cannot_use_contact_staff_for_other(self):
+        self.client.login(username="student6", password="pass")
+        other = Student.objects.create(
+            lrn="136400000052",
+            first_name="Other",
+            last_name="Kid",
+            sex="M",
+            birth_date=date(2008, 1, 1),
+            grade_level="11",
+            strand="STEM",
+            section="Galileo",
+            school_year="2025-2026",
+        )
+        response = self.client.get(reverse("contact_staff", args=[other.pk]))
+        self.assertEqual(response.status_code, 403)

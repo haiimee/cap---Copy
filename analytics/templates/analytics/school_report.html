@@ -1,24 +1,33 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}School Report | RISE{% endblock %}
+{% block breadcrumb %}School Report{% endblock %}
 {% block content %}
-<div class="section-header" style="margin-bottom:16px">
-    <h1 style="margin:0">School Risk Report</h1>
+<div class="page-head" style="margin-bottom:16px">
+    <div>
+        <h1>{% icon 'report' size=24 class_='page-title-ico' %}School Risk Report</h1>
+        <p class="sub">Triala National High School &middot; Senior High School &middot; SY {{ school_year }}</p>
+    </div>
     <div class="actions">
-        <a class="btn btn-secondary" href="{% url 'prediction_export' %}">Download CSV</a>
-        <a class="btn btn-secondary" href="{% url 'dashboard' %}">Dashboard</a>
-        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+        <a class="btn btn-secondary" href="{% url 'prediction_export' %}">{% icon 'download' size=15 %} Download CSV</a>
+        <a class="btn btn-secondary" href="{% url 'dashboard' %}">{% icon 'dashboard' size=15 %} Dashboard</a>
+        <button type="button" class="btn" onclick="window.print()">{% icon 'print' size=15 %} Print / Save PDF</button>
     </div>
 </div>
 
-<div class="card">
-    <h2>RISE for Student Academic Performance Analysis</h2>
-    <p class="muted">Triala National High School &middot; Senior High School &middot; SY {{ school_year }}</p>
-</div>
-
 <div class="stats-grid">
-    <div class="stat"><div class="value">{{ totals.LOW }}</div><div class="label">Low Risk</div></div>
-    <div class="stat"><div class="value">{{ totals.MODERATE }}</div><div class="label">Moderate Risk</div></div>
-    <div class="stat high-risk"><div class="value">{{ totals.HIGH }}</div><div class="label">High Risk</div></div>
+    <div class="stat good">
+        <span class="stat-ico">{% icon 'check' size=20 %}</span>
+        <div class="value">{{ totals.LOW }}</div><div class="label">Low Risk</div>
+    </div>
+    <div class="stat warn">
+        <span class="stat-ico">{% icon 'alert' size=20 %}</span>
+        <div class="value">{{ totals.MODERATE }}</div><div class="label">Moderate Risk</div>
+    </div>
+    <div class="stat high-risk">
+        <span class="stat-ico">{% icon 'trending-up' size=20 %}</span>
+        <div class="value">{{ totals.HIGH }}</div><div class="label">High Risk</div>
+    </div>
 </div>
 
 <div class="section">
@@ -31,7 +40,7 @@
         <tbody>
             {% for strand, counts in summary.items %}
             <tr>
-                <td>{{ strand }}</td>
+                <td><strong>{{ strand }}</strong></td>
                 <td>{{ counts.low }}</td>
                 <td>{{ counts.moderate }}</td>
                 <td><span class="badge badge-high">{{ counts.high }}</span></td>
@@ -81,7 +90,7 @@
             {% for pred in rows %}
             <tr>
                 <td>{{ pred.student.lrn }}</td>
-                <td>{{ pred.student.full_name }}</td>
+                <td><strong>{{ pred.student.full_name }}</strong></td>
                 <td>{{ pred.student.strand }}</td>
                 <td>{{ pred.student.section }}</td>
                 <td><span class="badge badge-{{ pred.risk_level|lower }}">{{ pred.get_risk_level_display }}</span></td>

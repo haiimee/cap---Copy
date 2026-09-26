@@ -1,9 +1,91 @@
+import json
 from datetime import datetime, time
 
 from django.db.models import Avg, Count, F, Max, Q
 from django.utils import timezone
 
-from .models import AcademicRecord, Intervention, RiskPrediction, Student
+from .ml.features import FEATURE_COLUMNS
+from .models import AcademicRecord, Intervention, RiskPrediction, Student, SystemSetting
+
+SETTING_KEYS = {
+    "risk_threshold_high": (
+        "risk_threshold_high",
+        "Probability at or above this is labelled HIGH risk (0.00 - 1.00)",
+    ),
+    "risk_threshold_moderate": (
+        "risk_threshold_moderate",
+        "Probability at or above this (below HIGH) is labelled MODERATE risk (0.00 - 1.00)",
+    ),
+    "attendance_warning": (
+        "attendance_warning",
+        "Attendance rate (%) below this triggers an alert for a student",
+    ),
+}
+
+
+def get_setting(key, default=""):
+    row = SystemSetting.objects.filter(key=key).first()
+    if row is None or not row.value:
+        return default
+    return row.value
+
+
+def ensure_settings():
+    """Seed default settings rows if missing. Idempotent."""
+    created = 0
+    for key, (label, description) in SETTING_KEYS.items():
+        defaults = {
+            "risk_threshold_high": "0.70",
+            "risk_threshold_moderate": "0.40",
+            "attendance_warning": "80",
+        }
+        value = defaults.get(key, "")
+        if not SystemSetting.objects.filter(key=key).exists():
+            SystemSetting.objects.create(key=key, value=value, description=description)
+            created += 1
+    return created
+
+
+def notify_user(user, kind, title, message="", link="", student=None):
+    from .models import Notification
+
+    if user is None:
+        return None
+    return Notification.objects.create(
+        user=user,
+        kind=kind,
+        student=student,
+        title=title[:150],
+        message=message[:500],
+        link=link[:200],
+    )
+
+
+def notify_role(role, kind, title, message="", link="", student=None):
+    """Send a notification to every active user of a given role."""
+    from accounts.models import User
+
+    created = []
+    for user in User.objects.filter(role=role, is_active=True):
+        created.append(notify_user(user, kind, title, message, link, student))
+    return created
+
+
+def notify_staff_students(kind, title, message="", link=""):
+    """Notify teachers, guidance, and admins about a student-related event."""
+    from accounts.models import User
+
+    roles = (User.Role.TEACHER, User.Role.GUIDANCE, User.Role.ADMIN)
+    users = User.objects.filter(role__in=roles, is_active=True)
+    return [notify_user(u, kind, title, message, link) for u in users]
+
+
+def unread_notification_count(user):
+    from .models import Notification
+
+    if user is None or not user.is_authenticated:
+        return 0
+    return Notification.objects.filter(user=user, is_read=False).count()
 
 
 def latest_predictions():
@@ -32,6 +114,64 @@ def risk_by_strand():
         .order_by("-high_count")
     )
     return rows
+
+
+def strand_risk_summary():
+    rows = latest_predictions().values("student__strand").annotate(
+        high=Count("id", filter=Q(risk_level="HIGH")),
+        moderate=Count("id", filter=Q(risk_level="MODERATE")),
+        low=Count("id", filter=Q(risk_level="LOW")),
+        total=Count("id"),
+    ).order_by("-total")
+    data = {row["student__strand"]: row for row in rows}
+    overview = []
+    for value, label in Student.Strand.choices:
+        row = data.get(value)
+        if row is None:
+            continue
+        total = row["total"] or 1
+        overview.append(
+            {
+                "strand": value,
+                "label": label,
+                "low": row["low"],
+                "moderate": row["moderate"],
+                "high": row["high"],
+                "total": row["total"],
+                "low_pct": round(row["low"] / total * 100, 1),
+                "moderate_pct": round(row["moderate"] / total * 100, 1),
+                "high_pct": round(row["high"] / total * 100, 1),
+                "at_risk_rate": round((row["high"] + row["moderate"]) / total * 100, 1),
+            }
+        )
+    return overview
+
+
+def intervention_outcome_summary():
+    rows = intervention_effectiveness()
+    improved = sum(1 for r in rows if r["improved"])
+    declined = len(rows) - improved
+    avoided_decline = sum(
+        1
+        for r in rows
+        if r["improved"] and r["before_level"] in ("HIGH", "MODERATE")
+        and r["after_level"] != r["before_level"]
+    )
+    return {
+        "tracked": len(rows),
+        "improved": improved,
+        "declined": declined,
+        "avoided_decline": avoided_decline,
+    }
+
+
+def risk_trend_points(student, limit=10):
+    predictions = list(
+        student.risk_predictions.order_by("predicted_at")[:limit]
+    )
+    if not predictions:
+        return None
+    return [{"score": p.risk_score, "level": p.risk_level} for p in predictions]
 
 
 def section_risk_summary():
@@ -95,6 +235,8 @@ def intervention_effectiveness():
                     "intervention": intervention,
                     "before_score": before.risk_score,
                     "after_score": after.risk_score,
+                    "before_level": before.risk_level,
+                    "after_level": after.risk_level,
                     "change": change,
                     "improved": change < 0,
                 }
@@ -206,3 +348,121 @@ def recommended_interventions(risk_level):
         ],
     }
     return recommendations.get(risk_level, recommendations["LOW"])
+
+
+# Direction of risk: LOWER_IS_BETTER means high values reduce risk (e.g. GWA),
+# higher is worse for absences/tardiness/failed subjects.
+_FEATURE_RISK_DIRECTION = {
+    "absences": "HIGHER",
+    "tardiness": "HIGHER",
+    "attendance_rate": "LOWER",
+    "homework_completion": "LOWER",
+    "participation": "LOWER",
+    "conduct_grade": "LOWER",
+    "gwa": "LOWER",
+    "failed_subjects": "HIGHER",
+}
+
+_FEATURE_LABELS = {
+    "absences": "Absences",
+    "tardiness": "Tardiness",
+    "attendance_rate": "Attendance rate",
+    "homework_completion": "Homework completion",
+    "participation": "Class participation",
+    "conduct_grade": "Conduct grade",
+    "gwa": "General weighted average",
+    "failed_subjects": "Failed subjects",
+}
+
+# Baseline "healthy" reference values used to estimate contribution.
+_FEATURE_REFERENCE = {
+    "absences": 0.0,
+    "tardiness": 0.0,
+    "attendance_rate": 100.0,
+    "homework_completion": 100.0,
+    "participation": 100.0,
+    "conduct_grade": 100.0,
+    "gwa": 96.0,
+    "failed_subjects": 0.0,
+}
+
+_FEATURE_MAX_RISK = {
+    "absences": 15.0,
+    "tardiness": 15.0,
+    "attendance_rate": 70.0,
+    "homework_completion": 40.0,
+    "participation": 40.0,
+    "conduct_grade": 70.0,
+    "gwa": 70.0,
+    "failed_subjects": 4.0,
+}
+
+
+def feature_importances_map():
+    """Load saved feature importances as {feature: weight}, or fall back to equal weights."""
+    from django.conf import settings
+
+    metrics_path = settings.BASE_DIR / "ml_models" / "metrics.json"
+    weights = {}
+    if metrics_path.exists():
+        try:
+            data = json.loads(metrics_path.read_text())
+            for row in data.get("feature_importances", []):
+                weights[row["feature"]] = float(row["importance"])
+        except Exception:
+            weights = {}
+    if not weights:
+        n = len(FEATURE_COLUMNS)
+        weights = {name: 1.0 / n for name in FEATURE_COLUMNS}
+    return weights
+
+
+def _feature_value(student, feature, attributes):
+    """Resolve the numeric value for a feature from the latest attribute row + grades."""
+    if feature in ("absences", "tardiness", "attendance_rate", "homework_completion", "participation", "conduct_grade") and attributes is not None:
+        value = getattr(attributes, feature)
+        return float(value)
+    if feature == "failed_subjects":
+        if attributes is None:
+            return 0.0
+        records = student.academic_records.filter(
+            school_year=attributes.school_year, term=attributes.term
+        )
+        return float(sum(1 for r in records if r.grade < 75.0))
+    if feature == "gwa":
+        if attributes is None:
+            return 0.0
+        grades = student.academic_records.filter(
+            school_year=attributes.school_year, term=attributes.term
+        ).aggregate(avg=Avg("grade"))
+        return float(grades["avg"]) if grades["avg"] else 0.0
+    return 0.0
+
+
+def student_risk_factors(student, attributes=None, limit=4):
+    """Top contributing factors for a student's risk, weighted by model importance."""
+    if attributes is None:
+        attributes = student.attributes.order_by("-school_year", "-term").first()
+    weights = feature_importances_map()
+    contributions = []
+    for feature in FEATURE_COLUMNS:
+        value = _feature_value(student, feature, attributes)
+        reference = _FEATURE_REFERENCE.get(feature, 0.0)
+        span = _FEATURE_MAX_RISK.get(feature, 1.0)
+        direction = _FEATURE_RISK_DIRECTION.get(feature, "LOWER")
+        if direction == "LOWER":
+            deviation = max(0.0, (reference - value) / max(span, 0.001))
+        else:
+            deviation = max(0.0, (value - reference) / max(span, 0.001))
+        contribution = min(1.0, deviation) * weights.get(feature, 0.0)
+        contributions.append(
+            {
+                "feature": feature,
+                "label": _FEATURE_LABELS.get(feature, feature),
+                "value": value,
+                "importance": weights.get(feature, 0.0),
+                "contribution": round(contribution, 4),
+            }
+        )
+    contributions.sort(key=lambda row: -row["contribution"])
+    return contributions[:limit]

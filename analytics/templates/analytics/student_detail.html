@@ -1,14 +1,21 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ student.full_name }} | RISE{% endblock %}
+{% block breadcrumb %}<a href="{% url 'student_list' %}">Students</a><span class="crumb-sep">/</span>{{ student.full_name }}{% endblock %}
 {% block content %}
-<div class="section section-header">
-    <h1 style="margin:0">{{ student.full_name }}</h1>
+<div class="page-head">
+    <div>
+        <h1>{% icon 'students' size=24 class_='page-title-ico' %}{{ student.full_name }}</h1>
+        <p class="sub">Grade {{ student.grade_level }} &middot; {{ student.strand }} &middot; {{ student.section }} &middot; SY {{ student.school_year }}</p>
+    </div>
     <div class="actions">
-        <a class="btn btn-secondary" href="{% url 'student_list' %}">All Students</a>
+        <a class="btn btn-secondary" href="{% url 'student_list' %}">{% icon 'arrow-left' size=15 %} All Students</a>
         {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
-        <a class="btn btn-secondary" href="{% url 'student_update' student.pk %}">Edit Profile</a>
-        <a class="btn btn-secondary" href="{% url 'student_report' student.pk %}">Report</a>
-        <a class="btn btn-accent" href="{% url 'intervention_create' %}?student={{ student.pk }}">New Intervention</a>
+        <a class="btn btn-secondary" href="{% url 'student_update' student.pk %}">{% icon 'edit' size=15 %} Edit Profile</a>
+        <a class="btn btn-secondary" href="{% url 'student_report' student.pk %}">{% icon 'report' size=15 %} Report</a>
+        <a class="btn btn-accent" href="{% url 'intervention_create' %}?student={{ student.pk }}">{% icon 'plus' size=15 %} New Intervention</a>
+        <a class="btn btn-secondary" href="{% url 'casenote_create' student.pk %}">{% icon 'notes' size=15 %} Case Note</a>
+        <a class="btn btn-secondary" href="{% url 'contact_staff' student.pk %}">{% icon 'messages' size=15 %} Contact</a>
         {% endif %}
     </div>
 </div>
@@ -16,17 +23,20 @@
 {% if latest_prediction %}
 <div class="section">
     <div class="alert {% if latest_prediction.risk_level == 'HIGH' %}alert-warning{% else %}alert-info{% endif %}">
-        <strong>Latest risk:</strong>
-        <span class="badge badge-{{ latest_prediction.risk_level|lower }}">{{ latest_prediction.get_risk_level_display }}</span>
-        &mdash; risk score {{ latest_prediction.risk_score }}% (model v{{ latest_prediction.model_version }},
-        {{ latest_prediction.predicted_at|date:"M j, Y" }})
+        {% icon 'alert' size=17 %}
+        <div>
+            <strong>Latest risk:</strong>
+            <span class="badge badge-{{ latest_prediction.risk_level|lower }}">{{ latest_prediction.get_risk_level_display }}</span>
+            &mdash; risk score {{ latest_prediction.risk_score }}% (model v{{ latest_prediction.model_version }},
+            {{ latest_prediction.predicted_at|date:"M j, Y" }})
+        </div>
     </div>
 </div>
 {% endif %}
 
 <div class="detail-grid">
     <div class="card">
-        <h2>Profile</h2>
+        <h2>{% icon 'roster' size=17 %} Profile</h2>
         <dl class="detail-list">
             <dt>LRN</dt><dd>{{ student.lrn }}</dd>
             <dt>Name</dt><dd>{{ student.full_name }}</dd>
@@ -41,7 +51,7 @@
     </div>
 
     <div class="card">
-        <h2>Interventions</h2>
+        <h2>{% icon 'interventions' size=17 %} Interventions</h2>
         {% if interventions %}
         <div class="table-wrap">
         <table>
@@ -70,7 +80,7 @@
         {% endif %}
 
         {% if recommendations %}
-        <h2 style="margin-top:18px">Recommended next steps</h2>
+        <h2 style="margin-top:18px">{% icon 'check' size=17 %} Recommended next steps</h2>
         <ul>
             {% for key, label in recommendations %}
             <li>{{ label }}</li>
@@ -80,12 +90,151 @@
     </div>
 </div>
 
+{% if risk_factors %}
+<div class="section">
+    <h2>{% icon 'insights' size=17 %} Risk Drivers</h2>
+    <div class="card">
+        {% for factor in risk_factors %}
+        <div class="factor-row">
+            <div class="factor-label">{{ factor.name }}</div>
+            <div class="factor-track">
+                <div class="factor-fill" style="width: {{ factor.contribution }}%;"></div>
+            </div>
+            <div class="factor-value">{{ factor.value }} &middot; {{ factor.contribution }}%</div>
+        </div>
+        {% endfor %}
+        <p class="muted" style="margin-top:12px">Share of the model&rsquo;s high-risk signal, largest first.</p>
+    </div>
+</div>
+{% endif %}
+
+{% if consent %}
 <div class="section">
     <div class="section-header">
-        <h2 style="margin:0">Grades</h2>
+        <h2>{% icon 'consent' size=17 %} Parental Consent</h2>
+    </div>
+    <div class="card">
+        <p class="sub">
+            Status: <span class="badge badge-{% if consent.is_consented %}low{% else %}high{% endif %}">{{ consent.display_state }}</span>
+            {% if consent.giver %} &middot; {{ consent.giver.get_full_name|default:consent.giver.username }}{% endif %}
+            {% if consent.agreed_at %} &middot; agreed {{ consent.agreed_at|date:"M j, Y" }}{% endif %}
+        </p>
+        {% if consent.scope %}<p class="muted">{{ consent.scope }}</p>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="section">
+    <div class="section-header">
+        <h2>{% icon 'notes' size=17 %} Case Notes</h2>
+        {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+        <a class="btn btn-secondary btn-small" href="{% url 'casenote_create' student.pk %}">{% icon 'plus' size=14 %} Add Note</a>
+        {% endif %}
+    </div>
+    {% if case_notes %}
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Note</th>
+                <th>Author</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for note in case_notes %}
+            <tr>
+                <td>{{ note.created_at|date:"M j, Y g:i A" }}</td>
+                <td><span class="badge badge-neutral">{{ note.get_category_display }}</span></td>
+                <td class="col-max">{{ note.note|truncatechars:120 }}</td>
+                <td>{{ note.author.get_full_name|default:note.author.username|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No case notes yet.</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2>{% icon 'calendar' size=17 %} Meetings</h2>
+        {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+        <a class="btn btn-secondary btn-small" href="{% url 'meeting_create' %}?student={{ student.pk }}">{% icon 'plus' size=14 %} Schedule</a>
+        {% endif %}
+    </div>
+    {% if meetings %}
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Scheduled</th>
+                <th>Purpose</th>
+                <th>Advisor</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in meetings %}
+            <tr>
+                <td>{{ m.scheduled_at|date:"M j, Y g:i A" }}</td>
+                <td class="col-max">{{ m.purpose|truncatechars:90 }}</td>
+                <td>{{ m.advisor.get_full_name|default:m.advisor.username|default:"—" }}</td>
+                <td><span class="badge badge-{% if m.status == 'SCHEDULED' %}neutral{% elif m.status == 'COMPLETED' %}low{% else %}high{% endif %}">{{ m.get_status_display }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No meetings scheduled.</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2>{% icon 'escalation' size=17 %} Escalations</h2>
+        {% if user.role == 'TEACHER' or user.role == 'GUIDANCE' or user.role == 'ADMIN' %}
+        <a class="btn btn-secondary btn-small" href="{% url 'escalation_create' %}?student={{ student.pk }}">{% icon 'plus' size=14 %} Raise</a>
+        {% endif %}
+    </div>
+    {% if escalations %}
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Raised</th>
+                <th>Reason</th>
+                <th>Raised by</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for esc in escalations %}
+            <tr>
+                <td>{{ esc.created_at|date:"M j, Y" }}</td>
+                <td class="col-max">{{ esc.reason|truncatechars:90 }}</td>
+                <td>{{ esc.raised_by.get_full_name|default:esc.raised_by.username|default:"—" }}</td>
+                <td><span class="badge badge-{% if esc.status == 'OPEN' %}high{% elif esc.status == 'IN_REVIEW' %}moderate{% else %}low{% endif %}">{{ esc.get_status_display }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="muted">No escalations for this student.</p>
+    {% endif %}
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2>{% icon 'report' size=17 %} Grades</h2>
         <div class="actions">
-            <a class="btn btn-secondary btn-small" href="{% url 'grade_create' %}?student={{ student.pk }}">Add Grade</a>
-            <a class="btn btn-secondary btn-small" href="{% url 'attribute_create' %}?student={{ student.pk }}">Add Attributes</a>
+            <a class="btn btn-secondary btn-small" href="{% url 'grade_create' %}?student={{ student.pk }}">{% icon 'plus' size=14 %} Add Grade</a>
+            <a class="btn btn-secondary btn-small" href="{% url 'attribute_create' %}?student={{ student.pk }}">{% icon 'plus' size=14 %} Add Attributes</a>
         </div>
     </div>
     <div class="table-wrap">
@@ -95,7 +244,7 @@
                 <th>Subject</th>
                 <th>School Year</th>
                 <th>Term</th>
-                <th>Grade</th>
+                <th class="num">Grade</th>
             </tr>
         </thead>
         <tbody>
@@ -104,7 +253,7 @@
                 <td>{{ record.subject }}</td>
                 <td>{{ record.school_year }}</td>
                 <td>{{ record.get_term_display }}</td>
-                <td>{{ record.grade }}</td>
+                <td class="num">{{ record.grade }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="4" class="muted">No grades entered yet.</td></tr>
@@ -115,13 +264,13 @@
 </div>
 
 <div class="section">
-    <h2>Grade Trend</h2>
+    <h2>{% icon 'insights' size=17 %} Grade Trend</h2>
     {% include "analytics/_grade_trend.html" %}
 </div>
 
 <div class="section">
     <div class="section-header">
-        <h2 style="margin:0">Attributes</h2>
+        <h2>{% icon 'target' size=17 %} Attributes</h2>
         {% if attributes %}<span class="muted">{{ attributes.school_year }} &middot; {{ attributes.get_term_display }}</span>{% endif %}
     </div>
     {% if attributes %}
@@ -155,7 +304,7 @@
 </div>
 
 <div class="section">
-    <h2>Prediction History</h2>
+    <h2>{% icon 'activity' size=17 %} Prediction History</h2>
     <div class="table-wrap">
     <table>
         <thead>

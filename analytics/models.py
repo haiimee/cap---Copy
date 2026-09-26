@@ -184,6 +184,7 @@ class Intervention(models.Model):
         IN_PROGRESS = "IN_PROGRESS", "In progress"
         COMPLETED = "COMPLETED", "Completed"
         CANCELLED = "CANCELLED", "Cancelled"
+        RESOLVED = "RESOLVED", "Resolved"
 
     student = models.ForeignKey(
         Student,
@@ -269,3 +270,228 @@ class ActivityLog(models.Model):
     def __str__(self):
         who = self.user.username if self.user else "system"
         return f"{who} - {self.action} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class Notification(models.Model):
+    class Kind(models.TextChoices):
+        RISK = "RISK", "Risk alert"
+        INTERVENTION = "INTERVENTION", "Intervention"
+        MEETING = "MEETING", "Meeting"
+        ESCALATION = "ESCALATION", "Escalation"
+        MESSAGE = "MESSAGE", "Message"
+        CONSENT = "CONSENT", "Consent"
+        SYSTEM = "SYSTEM", "System"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.SYSTEM)
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.SET_NULL,
+        related_name="notifications",
+        null=True,
+        blank=True,
+    )
+    title = models.CharField(max_length=150)
+    message = models.CharField(max_length=500, blank=True)
+    link = models.CharField(max_length=200, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.title}"
+
+
+class CaseNote(models.Model):
+    class Category(models.TextChoices):
+        OBSERVATION = "OBSERVATION", "Observation"
+        COUNSELING = "COUNSELING", "Counseling session"
+        FOLLOW_UP = "FOLLOW_UP", "Follow-up"
+        REFERRAL = "REFERRAL", "Referral"
+        OTHER = "OTHER", "Other"
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="case_notes",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="case_notes",
+        null=True,
+    )
+    category = models.CharField(
+        max_length=12,
+        choices=Category.choices,
+        default=Category.OBSERVATION,
+    )
+    note = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.student} - {self.get_category_display()} ({self.created_at:%Y-%m-%d})"
+
+
+class Meeting(models.Model):
+    class Status(models.TextChoices):
+        SCHEDULED = "SCHEDULED", "Scheduled"
+        COMPLETED = "COMPLETED", "Completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="meetings",
+    )
+    advisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="meetings_as_advisor",
+        null=True,
+        blank=True,
+    )
+    scheduled_at = models.DateTimeField()
+    purpose = models.CharField(max_length=200)
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.SCHEDULED,
+    )
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="meetings_created",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["scheduled_at"]
+
+    def __str__(self):
+        return f"{self.student} - {self.purpose} ({self.scheduled_at:%Y-%m-%d %H:%M})"
+
+
+class Escalation(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_REVIEW = "IN_REVIEW", "In review"
+        RESOLVED = "RESOLVED", "Resolved"
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="escalations",
+    )
+    raised_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="escalations_raised",
+        null=True,
+    )
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="escalations_handled",
+        null=True,
+        blank=True,
+    )
+    reason = models.TextField()
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    resolution_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.student} - {self.status} ({self.created_at:%Y-%m-%d})"
+
+
+class SystemSetting(models.Model):
+    key = models.CharField(max_length=50, unique=True)
+    value = models.CharField(max_length=255)
+    description = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return f"{self.key} = {self.value}"
+
+
+class Consent(models.Model):
+    student = models.OneToOneField(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="consent",
+    )
+    giver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="consents_given",
+        null=True,
+    )
+    is_consented = models.BooleanField(default=False)
+    scope = models.CharField(max_length=300, blank=True)
+    agreed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        state = "consented" if self.is_consented else "not consented"
+        return f"{self.student} - {state}"
+
+    @property
+    def display_state(self):
+        return "Consented" if self.is_consented else "Pending"
+
+
+class Message(models.Model):
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_messages",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_messages",
+    )
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.SET_NULL,
+        related_name="messages",
+        null=True,
+        blank=True,
+    )
+    subject = models.CharField(max_length=150)
+    body = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.sender.username} -> {self.recipient.username}: {self.subject}"

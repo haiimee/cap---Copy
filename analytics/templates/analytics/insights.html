@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Insights | RISE{% endblock %}
+{% block breadcrumb %}Insights{% endblock %}
 {% block content %}
-<h1>Insights</h1>
-<p class="muted">Analytics across the school &mdash; SY {{ school_year }}</p>
+<div class="page-head">
+    <div>
+        <h1>{% icon 'insights' size=24 class_='page-title-ico' %}Insights</h1>
+        <p class="sub">Analytics across the school &mdash; SY {{ school_year }}</p>
+    </div>
+</div>
 
 <div class="section">
     <div class="section-header">
-        <h2 style="margin:0">Risk by Strand &amp; Section</h2>
+        <h2>Risk by Strand &amp; Section</h2>
         <span class="muted">Highest high-risk counts first</span>
     </div>
     <div class="table-wrap">
@@ -50,7 +56,7 @@
         <div class="chart-bar-row">
             <div class="chart-bar-label">{{ row.subject }}</div>
             <div class="chart-bar-track">
-                <div class="chart-bar-fill" style="width: {{ row.avg_grade }}%; background: #c0392b;"></div>
+                <div class="chart-bar-fill" style="width: {{ row.avg_grade }}%;"></div>
             </div>
             <div class="chart-bar-value">{{ row.avg_grade }}</div>
         </div>
@@ -62,9 +68,29 @@
 
 <div class="section">
     <div class="section-header">
-        <h2 style="margin:0">Intervention Effectiveness</h2>
+        <h2>Intervention Effectiveness</h2>
         <span class="muted">Risk score before vs. after</span>
     </div>
+    {% if outcomes %}
+    <div class="stats-grid">
+        <div class="stat">
+            <span class="stat-ico">{% icon 'interventions' size=20 %}</span>
+            <div class="value">{{ outcomes.tracked }}</div><div class="label">Interventions tracked</div>
+        </div>
+        <div class="stat good">
+            <span class="stat-ico">{% icon 'trending-down' size=20 %}</span>
+            <div class="value">{{ outcomes.improved }}</div><div class="label">Risk improved</div>
+        </div>
+        <div class="stat high-risk">
+            <span class="stat-ico">{% icon 'trending-up' size=20 %}</span>
+            <div class="value">{{ outcomes.declined }}</div><div class="label">Risk worsened</div>
+        </div>
+        <div class="stat">
+            <span class="stat-ico">{% icon 'check' size=20 %}</span>
+            <div class="value">{{ outcomes.avoided_decline }}</div><div class="label">Avoided decline</div>
+        </div>
+    </div>
+    {% endif %}
     {% if effectiveness %}
     <div class="table-wrap">
     <table>
@@ -76,22 +102,36 @@
                 <th>Before</th>
                 <th>After</th>
                 <th>Change</th>
+                <th>Comparison</th>
             </tr>
         </thead>
         <tbody>
             {% for row in effectiveness %}
             <tr>
-                <td>{{ row.intervention.student.full_name }}</td>
+                <td><strong>{{ row.intervention.student.full_name }}</strong></td>
                 <td>{{ row.intervention.get_intervention_type_display }}</td>
                 <td><span class="badge badge-neutral">{{ row.intervention.get_status_display }}</span></td>
-                <td>{{ row.before_score }}%</td>
-                <td>{{ row.after_score }}%</td>
+                <td>
+                    <span class="badge badge-{{ row.before_level|lower }}">{{ row.before_level }}</span>
+                    {{ row.before_score }}%
+                </td>
+                <td>
+                    <span class="badge badge-{{ row.after_level|lower }}">{{ row.after_level }}</span>
+                    {{ row.after_score }}%
+                </td>
                 <td>
                     {% if row.improved %}
                     <span class="badge badge-low">{{ row.change }} pts</span>
                     {% else %}
                     <span class="badge badge-high">+{{ row.change }} pts</span>
                     {% endif %}
+                </td>
+                <td>
+                    <div class="compare-bars">
+                        <span class="compare-bar compare-before" style="width: {{ row.before_score }}%;"></span>
+                        <span class="compare-arrow">&rarr;</span>
+                        <span class="compare-bar compare-after" style="width: {{ row.after_score }}%;"></span>
+                    </div>
                 </td>
             </tr>
             {% endfor %}

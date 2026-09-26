@@ -1,11 +1,15 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Report: {{ student.full_name }} | RISE{% endblock %}
+{% block breadcrumb %}<a href="{% url 'student_list' %}">Students</a><span class="crumb-sep">/</span><a href="{% url 'student_detail' student.pk %}">{{ student.full_name }}</a><span class="crumb-sep">/</span>Report{% endblock %}
 {% block content %}
-<div class="section-header" style="margin-bottom:16px">
-    <h1 style="margin:0">Student Report &mdash; {{ student.full_name }}</h1>
+<div class="page-head" style="margin-bottom:16px">
+    <div>
+        <h1>{% icon 'report' size=24 class_='page-title-ico' %}Student Report &mdash; {{ student.full_name }}</h1>
+    </div>
     <div class="actions">
-        <a class="btn btn-secondary" href="{% url 'student_detail' student.pk %}">Back</a>
-        <button type="button" class="btn" onclick="window.print()">Print / Save PDF</button>
+        <a class="btn btn-secondary" href="{% url 'student_detail' student.pk %}">{% icon 'arrow-left' size=15 %} Back</a>
+        <button type="button" class="btn" onclick="window.print()">{% icon 'print' size=15 %} Print / Save PDF</button>
     </div>
 </div>
 
@@ -72,6 +76,20 @@
         </tbody>
     </table>
     </div>
+</div>
+{% endif %}
+
+{% if risk_trend %}
+<div class="card">
+    <h2>Risk Score Trend</h2>
+    <div class="sparkline">
+        {% for point in risk_trend %}
+        <div class="spark-col">
+            <div class="spark-bar bar-{{ point.level|lower }}" style="height: {{ point.score }}%;"></div>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="muted">Chronological risk score ({{ risk_trend|length }} prediction{{ risk_trend|length|pluralize }}, oldest to newest).</p>
 </div>
 {% endif %}
 
