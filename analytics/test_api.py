@@ -1,10 +1,12 @@
 from datetime import date
 
+from django.conf import settings
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from django.test import TestCase
 
 from .models import RiskPrediction, Student
 
@@ -310,3 +312,87 @@ class Phase4ApiScoreTests(TestCase):
             reverse("api:score"), {"features": features}, format="json"
         )
         self.assertEqual(response.status_code, 400)
+
+
+class ApiSecurityConfigTests(SimpleTestCase):
+    def test_session_authentication_only(self):
+        classes = settings.REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"]
+        self.assertEqual(
+            classes, ["rest_framework.authentication.SessionAuthentication"]
+        )
+
+    def test_default_throttling_enabled(self):
+        classes = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_CLASSES", [])
+        self.assertIn("rest_framework.throttling.AnonRateThrottle", classes)
+        self.assertIn("rest_framework.throttling.UserRateThrottle", classes)
+
+
+class ApiRateLimitTests(TestCase):
+    """Rate limiting for authenticated API traffic.
+
+    ``SimpleRateThrottle`` binds ``THROTTLE_RATES`` to ``api_settings`` at
+    import time, so ``override_settings(REST_FRAMEWORK=...)`` cannot change the
+    rates a view already holds. The rates are patched on the throttle classes
+    directly instead, which is what DRF's own throttle tests do.
+    """
+
+    USER_RATE = "3/min"
+
+    def setUp(self):
+        from rest_framework.throttling import UserRateThrottle
+
+        self.client = APIClient()
+        cache.clear()
+        self._original_rates = UserRateThrottle.THROTTLE_RATES
+        UserRateThrottle.THROTTLE_RATES = {
+            **self._original_rates,
+            "user": self.USER_RATE,
+        }
+        self.addCleanup(self._restore_rates)
+
+    def _restore_rates(self):
+        from rest_framework.throttling import UserRateThrottle
+
+        UserRateThrottle.THROTTLE_RATES = self._original_rates
+        cache.clear()
+
+    def test_authenticated_requests_are_rate_limited(self):
+        teacher = User.objects.create_user(
+            "throttle_t", "tt@rise.local", "pass", role=User.Role.TEACHER
+        )
+        self.client.force_authenticate(user=teacher)
+        statuses = [self.client.get(reverse("api:students-list")).status_code for _ in range(6)]
+        self.assertEqual(statuses, [200, 200, 200, 429, 429, 429])
+
+    def test_expensive_score_endpoint_shares_user_rate_limit(self):
+        # The costly scorer draws from the same per-user budget.
+        teacher = User.objects.create_user(
+            "throttle_score", "ts@rise.local", "pass", role=User.Role.TEACHER
+        )
+        self.client.force_authenticate(user=teacher)
+        payload = {
+            "features": {
+                "absences": 0,
+                "tardiness": 0,
+                "attendance_rate": 98.0,
+                "homework_completion": 95.0,
+                "participation": 90.0,
+                "conduct_grade": 90.0,
+                "gwa": 94.0,
+                "failed_subjects": 0,
+            }
+        }
+        statuses = [
+            self.client.post(reverse("api:score"), payload, format="json").status_code
+            for _ in range(4)
+        ]
+        self.assertEqual(statuses[:3], [200, 200, 200])
+        self.assertEqual(statuses[3], 429)
+
+    def test_anonymous_requests_are_blocked_by_permissions_not_throttles(self):
+        # DRF raises NotAuthenticated from permission_denied before
+        # check_throttles runs, so anonymous probes are rejected with 403 for
+        # the staff-only API regardless of the anon rate. Anonymous abuse is
+        # handled by LoginRateLimitMiddleware on the real anonymous surface.
+        statuses = [self.client.get(reverse("api:students-list")).status_code for _ in range(6)]
+        self.assertEqual(statuses, [403] * 6)

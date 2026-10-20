@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,15 +23,49 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # can run a development demo and a production deployment. Copy .env.example
 # to .env for local overrides; never commit real secrets.
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('RISE_SECRET_KEY', 'dev-insecure-key-change-me-before-production')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('RISE_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# The insecure development fallback is only allowed while DEBUG is on; a
+# production process fails fast when RISE_SECRET_KEY is unset.
+SECRET_KEY = os.getenv('RISE_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'dev-insecure-key-change-me-before-production'
+    else:
+        raise ImproperlyConfigured(
+            'RISE_SECRET_KEY must be set when RISE_DEBUG is off. Generate one with: '
+            'python -c "from django.core.management.utils import get_random_secret_key; '
+            'print(get_random_secret_key())"'
+        )
 
 # Comma-separated hostnames, e.g. RISE_ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.10
 # Use '*' only for a trusted LAN demo.
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('RISE_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',') if h.strip()]
+
+# HTTPS enforcement is opt-in per environment: set RISE_FORCE_HTTPS=1 in front
+# of a TLS terminator for any internet-facing deployment (required before go-live).
+FORCE_HTTPS = os.getenv('RISE_FORCE_HTTPS', '0').lower() in ('1', 'true', 'yes')
+if FORCE_HTTPS:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv('RISE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Session hardening: 12-hour sliding expiry, JS-inaccessible cookie.
+SESSION_COOKIE_AGE = int(os.getenv('RISE_SESSION_AGE', str(12 * 60 * 60)))
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+# Secure response headers (clickjacking, MIME sniffing, referrer leakage).
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
 
 
 # Application definition
@@ -49,10 +85,19 @@ INSTALLED_APPS = [
 REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    # Session-only: API credentials never ride along as HTTP Basic auth.
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
     ],
+    # Rate limiting on every API endpoint (env-tunable per deployment).
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('RISE_API_ANON_RATE', '60/min'),
+        'user': os.getenv('RISE_API_USER_RATE', '600/min'),
+    },
 }
 
 MIDDLEWARE = [
@@ -63,6 +108,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'accounts.middleware.LoginRateLimitMiddleware',
 ]
 
 ROOT_URLCONF = 'rise.urls'
@@ -139,3 +185,56 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+
+
+# Email (password reset flow). Console backend by default so reset links are
+# printed to the dev server console; set RISE_EMAIL_BACKEND to an SMTP backend
+# (e.g. django.core.mail.backends.smtp.EmailBackend) for real deployments.
+EMAIL_BACKEND = os.getenv('RISE_EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = os.getenv('RISE_EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('RISE_EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('RISE_EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('RISE_EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('RISE_EMAIL_USE_TLS', '1').lower() in ('1', 'true', 'yes')
+DEFAULT_FROM_EMAIL = os.getenv('RISE_FROM_EMAIL', 'RISE <no-reply@rise.local>')
+
+
+# Logging: application errors and authentication events (login success/failure/
+# logout) are written to logs/rise.log for audit review.
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '{asctime} [{levelname}] {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'file': {
+            'class': 'logging.FileHandler',
+            'filename': LOGS_DIR / 'rise.log',
+            'formatter': 'standard',
+            'level': 'INFO',
+        },
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'file'],
+            'level': os.getenv('RISE_LOG_LEVEL', 'INFO'),
+            'propagate': False,
+        },
+        'rise.auth': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

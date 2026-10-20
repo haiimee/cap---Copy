@@ -28,13 +28,14 @@
 
             <div class="login-label-row">
                 <label for="{{ form.password.id_for_label }}">Password</label>
-                <button type="button" class="password-toggle" data-target="{{ form.password.id_for_label }}"
-                        aria-label="Show password" aria-pressed="false">{% icon 'eye' size=15 %}</button>
+                <a class="forgot-link" href="{% url 'password_reset' %}">Forgot password?</a>
             </div>
             <div class="login-field">
                 <span class="login-field-ico">{% icon 'lock' size=16 %}</span>
                 <input type="password" name="{{ form.password.html_name }}" id="{{ form.password.id_for_label }}"
                        placeholder="Enter your password" autocomplete="current-password" required>
+                <button type="button" class="password-toggle" data-target="{{ form.password.id_for_label }}"
+                        aria-label="Show password" aria-pressed="false">{% icon 'eye' size=15 %}</button>
             </div>
             {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 

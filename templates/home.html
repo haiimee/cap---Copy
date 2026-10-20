@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load static %}
 {% load ui %}
 {% block title %}RISE | Predictive Student Analytics{% endblock %}
 {% block body_class %}landing-page{% endblock %}
@@ -21,10 +20,6 @@
                 <a class="btn btn-secondary" href="{% url 'how_it_works' %}">How it works</a>
             </div>
         </div>
-        <figure class="landing-school">
-            <img src="{% static 'img/school.svg' %}" alt="Triala National High School">
-            <figcaption>Triala National High School &middot; Senior High School Department</figcaption>
-        </figure>
     </div>
 </div>
 

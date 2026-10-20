@@ -1,5 +1,16 @@
+import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from .models import User
 
@@ -120,3 +131,155 @@ class ParentAccessTests(TestCase):
         self.client.login(username="student1", password="studentpass")
         response = self.client.get(reverse("parent_dashboard"))
         self.assertEqual(response.status_code, 403)
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            "maria", "maria@rise.local", "TempPass#123", role=User.Role.PARENT
+        )
+
+    def test_login_page_links_to_password_reset(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, reverse("password_reset"))
+
+    def test_password_reset_request_sends_email(self):
+        response = self.client.post(reverse("password_reset"), {"email": "maria@rise.local"})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("RISE", mail.outbox[0].subject)
+        self.assertIn("/reset/", mail.outbox[0].body)
+
+    def test_unknown_email_does_not_send_but_still_redirects(self):
+        response = self.client.post(reverse("password_reset"), {"email": "nobody@rise.local"})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_full_reset_flow_sets_new_password(self):
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = default_token_generator.make_token(self.user)
+        url = reverse("password_reset_confirm", kwargs={"uidb64": uid, "token": token})
+
+        response = self.client.get(url, follow=True)
+        self.assertEqual(response.status_code, 200)
+        final_path = response.request["PATH_INFO"]
+
+        response = self.client.post(
+            final_path,
+            {"new_password1": "BrandNewPass#789", "new_password2": "BrandNewPass#789"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+
+        self.assertTrue(self.client.login(username="maria", password="BrandNewPass#789"))
+        self.assertFalse(self.client.login(username="maria", password="TempPass#123"))
+
+
+class AuthLoggingTests(TestCase):
+    def test_successful_login_is_logged(self):
+        User.objects.create_user("logger1", "log@rise.local", "ValidPass#1", role=User.Role.TEACHER)
+        with self.assertLogs("rise.auth", level="INFO") as captured:
+            self.client.post(reverse("login"), {"username": "logger1", "password": "ValidPass#1"})
+        self.assertTrue(any("login.success" in line for line in captured.output))
+
+    def test_failed_login_is_logged(self):
+        with self.assertLogs("rise.auth", level="WARNING") as captured:
+            self.client.post(reverse("login"), {"username": "ghost", "password": "wrongpass"})
+        self.assertTrue(any("login.failed" in line for line in captured.output))
+
+    def test_logout_is_logged(self):
+        User.objects.create_user("logger2", "log2@rise.local", "ValidPass#2", role=User.Role.TEACHER)
+        self.client.login(username="logger2", password="ValidPass#2")
+        with self.assertLogs("rise.auth", level="INFO") as captured:
+            self.client.post(reverse("logout"))
+        self.assertTrue(any("login.logout" in line for line in captured.output))
+
+
+class LoginRateLimitTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        User.objects.create_user(
+            "limituser", "limit@rise.local", "GoodPass#123", role=User.Role.TEACHER
+        )
+
+    def test_login_post_is_limited_after_repeated_attempts(self):
+        from accounts.middleware import MAX_ATTEMPTS
+
+        statuses = []
+        for _ in range(MAX_ATTEMPTS + 1):
+            response = self.client.post(
+                reverse("login"), {"username": "limituser", "password": "wrongpass"}
+            )
+            statuses.append(response.status_code)
+
+        self.assertNotIn(429, statuses[:MAX_ATTEMPTS])
+        self.assertEqual(statuses[MAX_ATTEMPTS], 429)
+
+    def test_other_endpoints_are_not_limited(self):
+        from accounts.middleware import MAX_ATTEMPTS
+
+        for _ in range(MAX_ATTEMPTS + 3):
+            response = self.client.get(reverse("login"))
+        self.assertEqual(response.status_code, 200)
+
+
+class SecurityConfigurationTests(TestCase):
+    def test_api_uses_session_authentication_only(self):
+        classes = settings.REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"]
+        self.assertNotIn("rest_framework.authentication.BasicAuthentication", classes)
+
+    def test_api_throttle_rates_configured(self):
+        rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
+        self.assertIn("anon", rates)
+        self.assertIn("user", rates)
+
+    def test_session_cookie_is_httponly_and_short_lived(self):
+        self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
+        self.assertLessEqual(settings.SESSION_COOKIE_AGE, 12 * 3600)
+
+    def test_logging_writes_auth_events_to_file(self):
+        log_file = Path(settings.BASE_DIR) / "logs" / "rise.log"
+        self.assertTrue(log_file.parent.exists(), "logs/ directory must exist")
+        logger = logging.getLogger("rise.auth")
+        logger.info("security-config-probe-xyz")
+        for handler in logger.handlers:
+            handler.flush()
+        self.assertIn("security-config-probe-xyz", log_file.read_text(encoding="utf-8"))
+
+    def test_secret_key_fail_fast_when_debug_disabled(self):
+        env = {k: v for k, v in os.environ.items() if k != "RISE_SECRET_KEY"}
+        env["RISE_DEBUG"] = "0"
+        env["DJANGO_SETTINGS_MODULE"] = "rise.settings"
+        result = subprocess.run(
+            [sys.executable, "-c", "import django; django.setup()"],
+            cwd=str(settings.BASE_DIR),
+            env=env,
+            capture_output=True,
+            timeout=60,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"RISE_SECRET_KEY", result.stderr)
+
+    def test_https_flags_enable_when_forced(self):
+        env = dict(os.environ)
+        env["RISE_DEBUG"] = "0"
+        env["RISE_SECRET_KEY"] = "subprocess-test-secret-key-0123456789"
+        env["RISE_FORCE_HTTPS"] = "1"
+        env["DJANGO_SETTINGS_MODULE"] = "rise.settings"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import django; django.setup(); from django.conf import settings; "
+                "print(settings.SECURE_SSL_REDIRECT, settings.SESSION_COOKIE_SECURE, settings.CSRF_COOKIE_SECURE, settings.SECURE_HSTS_SECONDS)",
+            ],
+            cwd=str(settings.BASE_DIR),
+            env=env,
+            capture_output=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertIn(b"True True True 31536000", result.stdout)
