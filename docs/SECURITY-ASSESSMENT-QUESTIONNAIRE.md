@@ -1,6 +1,6 @@
 # APPLICATION & WEBSITE SECURITY ASSESSMENT QUESTIONNAIRE
 
-**Assessment Status Legend:** Implemented = control/process exists and evidence is available. | Partial = incomplete/inconsistent. | Not Implemented = absent. | Evidence Pending = claimed but evidence not yet provided. | N/A = formally justified as not applicable.
+**Assessment Status Legend:** Implemented = control/process exists and evidence is available. | Partial = incomplete/inconsistent. | Not Implemented = absent. | Evidence Pending = claimed but evidence not yet provided. | Planned = not yet applicable in the current pre-deployment state; control is scheduled to be implemented at deployment.
 
 > No passwords, API keys, secrets, private keys, tokens, or other credentials are disclosed in this document.
 
@@ -42,13 +42,13 @@
 
 | ID | Assessment Question | Evidence / Record Requested | ISO/IEC 27001 | Response / Status | Finding / Action / Owner / Due Date |
 |---|---|---|---|---|---|
-| B1 | Where is the application hosted and which account/project owns production? | Cloud console/project evidence | A.5.23, A.5.9 | **N/A (pre-deployment)** — Not hosted; runs on a local Windows workstation. No cloud account or project exists. | Re-assess when hosting is selected; document owning account. Owner: *(TBD)*. Due: at deployment |
-| B2 | Who has administrative access to the hosting/cloud account? | Admin/access list | A.5.18, A.8.2 | **N/A (pre-deployment)** — No hosting account. Local OS account of the developer currently has full control of files and database. | Document hosting admin list at deployment. Owner: *(TBD)*. Due: at deployment |
+| B1 | Where is the application hosted and which account/project owns production? | Cloud console/project evidence | A.5.23, A.5.9 | **Planned (pre-deployment)** — Not hosted; runs on a local Windows workstation. No cloud account or project exists. | Re-assess when hosting is selected; document owning account. Owner: *(TBD)*. Due: at deployment |
+| B2 | Who has administrative access to the hosting/cloud account? | Admin/access list | A.5.18, A.8.2 | **Planned (pre-deployment)** — No hosting account. Local OS account of the developer currently has full control of files and database. | Document hosting admin list at deployment. Owner: *(TBD)*. Due: at deployment |
 | B3 | Is MFA enabled for hosting/cloud administrators? | MFA evidence | A.5.17 | **Not Implemented** — No hosting account; no MFA anywhere (application has no MFA either). | Enable MFA on hosting/DNS/admin accounts at deployment. Owner: *(TBD)*. Due: at deployment |
 | B4 | Who can deploy or modify production? | RBAC/deployment permissions | A.5.18, A.8.2 | **Not Implemented (pre-deployment)** — No deployment pipeline; code changes made directly by the developer on the working machine (`git` local repository, no remote). | Define deployment role/permissions before go-live. Owner: *(TBD)*. Due: pre-deployment |
 | B5 | Are production deployments authorized, tested, and logged? | Deployment history/change records | A.8.32 | **Partial** — Change history exists in local git commits (conventional commit messages); automated test suite (106 tests) run before commits. Formal deployment authorization/log does not exist because there is no production deployment. | Add deployment checklist + deploy log at go-live. Owner: *(TBD)*. Due: pre-deployment |
-| B6 | Are production and non-production resources separated? | Project/account/environment evidence | A.8.31 | **N/A (pre-deployment)** — Only one environment (dev/demo) exists. | Re-assess at deployment. Owner: *(TBD)*. Due: at deployment |
-| B7 | Are cloud-provider security, privacy, availability, and contractual requirements evaluated? | Vendor assessment/contracts | A.5.19, A.5.20, A.5.23 | **N/A (pre-deployment)** — No cloud provider selected. | Perform vendor evaluation before choosing hosting. Owner: *(TBD)*. Due: at deployment |
+| B6 | Are production and non-production resources separated? | Project/account/environment evidence | A.8.31 | **Planned (pre-deployment)** — Only one environment (dev/demo) exists. | Re-assess at deployment. Owner: *(TBD)*. Due: at deployment |
+| B7 | Are cloud-provider security, privacy, availability, and contractual requirements evaluated? | Vendor assessment/contracts | A.5.19, A.5.20, A.5.23 | **Planned (pre-deployment)** — No cloud provider selected. | Perform vendor evaluation before choosing hosting. Owner: *(TBD)*. Due: at deployment |
 
 ---
 
@@ -59,7 +59,7 @@
 | C1 | What are the authoritative DNS records and DNS provider? | DNS record export/screenshot — *Cloudflare – 1.1.1.1* | A.8.20, A.5.9 | **Evidence Pending** — No domain is bound to the application yet. Assessor noted Cloudflare as intended/provided DNS provider; DNS record export still to be attached. | Attach DNS export when domain is provisioned. Owner: *(TBD)*. Due: at deployment |
 | C2 | Is HTTPS enforced and are valid TLS certificates maintained? | TLS/certificate evidence — *1.3* | A.8.24 | **Partial (code ready) / Not Implemented (deployment)** — Development server serves HTTP only on `localhost`; no TLS certificate yet. Application-side enforcement is now built and opt-in via environment variables: setting `RISE_FORCE_HTTPS=1` enables `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS (`SECURE_HSTS_SECONDS`, default 1 year, include-subdomains) and `SECURE_PROXY_SSL_HEADER`. | Provision valid certificate (TLS 1.2+; target 1.3) and set `RISE_FORCE_HTTPS=1` in production. Owner: *(TBD)*. Due: pre-deployment |
 | C3 | Who controls the domain/DNS account, and is administrative MFA enabled? | Ownership/MFA evidence | A.5.17, A.5.18 | **Evidence Pending** — Domain/DNS account ownership and MFA state not yet evidenced. | Document owner; require MFA on Cloudflare admin. Owner: *(TBD)*. Due: at deployment |
-| C4 | Are obsolete subdomains, DNS records, certificates, and public endpoints periodically reviewed? | Review records | A.5.9 | **N/A (pre-deployment)** — No subdomains, certificates, or public endpoints exist. | Establish periodic review at deployment. Owner: *(TBD)*. Due: at deployment |
+| C4 | Are obsolete subdomains, DNS records, certificates, and public endpoints periodically reviewed? | Review records | A.5.9 | **Planned (pre-deployment)** — No subdomains, certificates, or public endpoints exist. | Establish periodic review at deployment. Owner: *(TBD)*. Due: at deployment |
 | C5 | Are web-server/security configurations reviewed for unnecessary exposure and secure defaults? | Configuration/security review | A.8.20, A.8.9 | **Implemented (application layer)** — Framework secure defaults active: `SecurityMiddleware`, `XFrameOptionsMiddleware` (clickjacking), `CsrfViewMiddleware`, `ALLOWED_HOSTS` restricted via env, Django admin not used as primary UI, only intended URLs routed. Security headers now configured: `X_FRAME_OPTIONS='DENY'`, `SECURE_CONTENT_TYPE_NOSNIFF=True`, `SECURE_REFERRER_POLICY='same-origin'`; `SECURE_*`/HSTS flags available via `RISE_FORCE_HTTPS` (C2). Remaining work is web-server-level (TLS termination, reverse proxy) at deployment. | Complete web-server/proxy configuration review against the Django deployment checklist at go-live. Owner: *(TBD)*. Due: pre-deployment |
 
 ---
@@ -101,7 +101,7 @@
 | F4 | Is sensitive/confidential information protected in transit and at rest where appropriate? | Encryption evidence | A.8.24 | **Not Implemented (transit) / Partial (rest)** — At rest: SQLite file protected only by OS file permissions (no application-level/DB encryption). In transit: HTTP only (localhost); no TLS. Passwords hashed (PBKDF2). | Enforce HTTPS/TLS in transit; consider encrypted storage/managed DB for at-rest protection. Owner: *(TBD)*. Due: pre-deployment |
 | F5 | Are retention periods defined? | Retention schedule | A.5.33, A.5.34 | **Not Implemented** — Data retained indefinitely; no retention schedule for predictions, case notes, messages, activity logs, or accounts. | Define and document retention periods (school-year based). Owner: *(TBD)*. Due: pre-deployment |
 | F6 | Are secure deletion/disposal procedures implemented? | Deletion procedure/evidence | A.8.10 | **Not Implemented** — No secure-disposal procedure (only ad-hoc deletes via UI/admin; SQLite pages not securely wiped). | Document secure disposal for student data and retired DBs. Owner: *(TBD)*. Due: pre-deployment |
-| F7 | Are third-party processors and international transfers identified and assessed? | DPA/vendor assessment | A.5.19, A.5.23, A.5.34 | **N/A** — No third-party data processors; no external services or international transfers (fully offline stack; dependencies are open-source libraries only, no data flow to vendors). | Re-evaluate if any cloud/email/CDN service is introduced. Owner: *(TBD)*. Due: at deployment |
+| F7 | Are third-party processors and international transfers identified and assessed? | DPA/vendor assessment | A.5.19, A.5.23, A.5.34 | **Planned** — No third-party data processors; no external services or international transfers (fully offline stack; dependencies are open-source libraries only, no data flow to vendors). | Re-evaluate if any cloud/email/CDN service is introduced. Owner: *(TBD)*. Due: at deployment |
 
 ---
 
@@ -110,9 +110,9 @@
 | ID | Assessment Question | Evidence / Record Requested | ISO/IEC 27001 | Response / Status | Finding / Action / Owner / Due Date |
 |---|---|---|---|---|---|
 | G1 | Does the application expose or consume APIs? Identify API hosts/endpoints at a high level. | API inventory/architecture | A.5.9, A.8.20 | **Implemented** — Internal REST API (DRF) under `/api/v1/`: `students/`, `students/<pk>/`, `predictions/`, `school-summary/`, `score/` (POST scoring). Host: `localhost:8000` only; not exposed externally. All endpoints require authentication + staff role (ADMIN/TEACHER/GUIDANCE). | Attach API inventory to architecture doc; re-verify exposure at deployment. Owner: *(TBD)*. Due: at deployment |
-| G2 | What external services/integrations receive or provide application data? | Integration inventory/data-flow | A.5.14, A.5.19 | **N/A** — No external integrations; ML runs locally (scikit-learn); no email/SMS/push provider configured (in-app notifications only). | Re-assess if email/SMS/push is added. Owner: *(TBD)*. Due: at deployment |
+| G2 | What external services/integrations receive or provide application data? | Integration inventory/data-flow | A.5.14, A.5.19 | **Planned** — No external integrations; ML runs locally (scikit-learn); no email/SMS/push provider configured (in-app notifications only). | Re-assess if email/SMS/push is added. Owner: *(TBD)*. Due: at deployment |
 | G3 | Are API credentials/tokens securely stored and rotated where required? | Secret-management evidence | A.8.24 | **Implemented** — No API keys/tokens exist (session-based API). The previous finding — DRF `BasicAuthentication` sending credentials with every API request — has been **remediated**: `DEFAULT_AUTHENTICATION_CLASSES` is now `['rest_framework.authentication.SessionAuthentication']` only (enforced by test). | No further action unless token auth is introduced. Owner: *(TBD)*. Due: *(TBD)* |
-| G4 | Are third-party integrations reviewed for security, privacy, and necessity? | Vendor/integration assessment | A.5.19, A.5.20, A.5.23 | **N/A** — No third-party integrations. | Re-assess at deployment. Owner: *(TBD)*. Due: at deployment |
+| G4 | Are third-party integrations reviewed for security, privacy, and necessity? | Vendor/integration assessment | A.5.19, A.5.20, A.5.23 | **Planned** — No third-party integrations. | Re-assess at deployment. Owner: *(TBD)*. Due: at deployment |
 | G5 | Are unnecessary APIs, integrations, or public endpoints disabled/removed? | Exposure/configuration review | A.8.9, A.8.20 | **Implemented (application layer)** — No public endpoints (API requires auth + staff role); Django debug pages disabled when `DEBUG=False`. **Rate limiting is now configured**: DRF `DEFAULT_THROTTLE_CLASSES` = `AnonRateThrottle` + `UserRateThrottle` with env-tunable rates (`RISE_API_ANON_RATE` default 60/min, `RISE_API_USER_RATE` default 600/min) protecting every API endpoint including the costly `score/` endpoint; the anonymous login form is throttled per-IP by `LoginRateLimitMiddleware` (10 attempts / 5 min, tested). Admin `/admin/` remains routed although the app primarily uses a custom UI. | Confirm whether `/admin/` is needed and restrict it at deployment. Owner: *(TBD)*. Due: pre-deployment |
 
 ---
@@ -189,8 +189,8 @@
 | # | Evidence item | Status | Note |
 |---|---|---|---|
 | 1 | Architecture/data-flow diagram | **Evidence Pending** | To be drawn (A4) |
-| 2 | Production URL/FQDN and DNS/hosting information | **N/A (pre-deployment)** | No FQDN/hosting yet |
-| 3 | Cloud/hosting ownership and administrator list (no credentials) | **N/A (pre-deployment)** | — |
+| 2 | Production URL/FQDN and DNS/hosting information | **Planned (pre-deployment)** | No FQDN/hosting yet |
+| 3 | Cloud/hosting ownership and administrator list (no credentials) | **Planned (pre-deployment)** | — |
 | 4 | MFA evidence for privileged access | **Not Implemented** | No MFA (B3, E2, C3) |
 | 5 | Application user/role matrix and access review | **Partial** | Role matrix derivable from code/tests; no access review (E4, E6) |
 | 6 | Repository ownership/access and change/deployment evidence | **Partial** | Local git history; no remote/deploy records (D1, D2, J1) |
@@ -199,7 +199,7 @@
 | 9 | Backup configuration and latest restore test | **Partial** | Verified `backup_db` command (integrity-checked copy + manifest); scheduled job and restore test pending (I1, I4) |
 | 10 | Logging/monitoring configuration and incident procedure | **Partial** | ActivityLog + `logs/rise.log` auth/error logging; no IR/monitoring (H1, H4, H5) |
 | 11 | Vulnerability/VAPT results and remediation status, where authorized | **Not Implemented** | No VAPT yet (D6, J5) |
-| 12 | Third-party integration/vendor and data-processing information | **N/A** | No third parties (F7, G2, G4) |
+| 12 | Third-party integration/vendor and data-processing information | **Planned** | No third parties (F7, G2, G4) |
 
 ---
 
